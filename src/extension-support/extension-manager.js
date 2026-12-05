@@ -308,7 +308,7 @@ class ExtensionManager {
         /* eslint-disable max-len */
         let ExtensionWorker;
         if (sandboxMode === 'worker') {
-            ExtensionWorker = require('worker-loader?name=js/extension-worker/extension-worker.[hash].js!./extension-worker');
+            ExtensionWorker = () => new Worker(new URL('./extension-worker', import.meta.url), {name: 'extension-worker'});
         } else if (sandboxMode === 'iframe') {
             ExtensionWorker = (await import(/* webpackChunkName: "iframe-extension-worker" */ './tw-iframe-extension-worker')).default;
         } else {
