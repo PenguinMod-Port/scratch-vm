@@ -238,6 +238,7 @@ class Extension {
             NEW: 'jwLambda.new',
             NEW_R: 'jwLambda.newR',
             THIS: 'jwLambda.this',
+            TIMES_EXECUTED: 'jwLambda.timesExecuted',
         };
 
         return {
@@ -262,6 +263,10 @@ class Extension {
                             }, true);
                         case 'jwLambda_this':
                             return new IntermediateInput(opcodes.THIS, InputType.ANY);
+                        case 'jwLambda_timesExecuted':
+                            return new IntermediateInput(opcodes.TIMES_EXECUTED, InputType.ANY, {
+                                lambda: this.descendInputOfBlock(block, 'LAMBDA'),
+                            });
                     }
                 },
                 command(block) {
@@ -299,6 +304,8 @@ class Extension {
                         }
                         case opcodes.THIS:
                             return `(typeof _jwLambdaThis !== "undefined" ? _jwLambdaThis : (new vm.jwLambda.Type()))`;
+                        case opcodes.TIMES_EXECUTED:
+                            return `(vm.jwLambda.Type.toLambda(${this.descendInput(node.lambda)}).timesExecuted)`;
                     }
                 },
                 command(block) {
@@ -318,11 +325,6 @@ class Extension {
     }
     rawLambda({RAW}) {
         return new Lambda.Type();
-    }
-
-    timesExecuted({LAMBDA}) {
-        LAMBDA = Lambda.Type.toLambda(LAMBDA);
-        return LAMBDA.timesExecuted;
     }
 }
 
