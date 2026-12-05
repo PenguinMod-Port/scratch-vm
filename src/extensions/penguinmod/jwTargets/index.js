@@ -130,7 +130,6 @@ class Extension {
         vm.runtime.on('targetWasRemoved', (target) => {
             if (target.isOriginal) return;
             const threads = vm.runtime.startHats('jwTargets_whenDeleted', {}, vm.runtime.getSpriteTargetByName(target.sprite.name));
-            console.log(threads);
             const targetInstance = new Target.Type(target.id);
             threads.forEach(thread => thread._jwTargetsWhenDeleted = targetInstance);
         });

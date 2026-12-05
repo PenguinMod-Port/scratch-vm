@@ -829,7 +829,6 @@ class Scratch3LooksBlocks {
         if (!target.sprite) return this._costumeValueToDefaultNone(value);
         if (!target.sprite.costumes_) return this._costumeValueToDefaultNone(value);
         const costume = target.sprite.costumes_[costumeIndex];
-        console.log(costume);
         if (!costume) return this._costumeValueToDefaultNone(value);
         switch (value) {
             case 'width':
