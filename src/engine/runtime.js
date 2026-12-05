@@ -612,7 +612,7 @@ class Runtime extends EventEmitter {
         this.serializers = {};
 
         // pm version
-        this.pmVersion = new SemVer('0.6.3');
+        this.pmVersion = new SemVer('0.6.4');
 
         // deprecated camera states
         this.cameraStates = {};
