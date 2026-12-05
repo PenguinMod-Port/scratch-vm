@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@turbowarp/json": "^0.1.2",
-    "@turbowarp/jszip": "^3.11.0",
+    "@turbowarp/jszip": "^4.0.0",
     "@turbowarp/nanolog": "^0.2.0",
     "@vernier/godirect": "1.5.0",
     "arraybuffer-loader": "^1.0.6",
@@ -84,7 +84,7 @@
     "pngjs": "3.3.3",
     "scratch-audio": "github:PenguinMod-Port/scratch-audio#develop",
     "scratch-blocks": "github:PenguinMod-Port/scratch-blocks#develop-builds",
-    "scratch-l10n": "3.16.20231222031921",
+    "scratch-l10n": "github:PenguinMod-Port/scratch-l10n#new",
     "scratch-render": "github:PenguinMod-Port/scratch-render#develop",
     "scratch-render-fonts": "github:PenguinMod-Port/scratch-render-fonts#master",
     "scratch-storage": "github:PenguinMod-Port/scratch-storage#develop",
