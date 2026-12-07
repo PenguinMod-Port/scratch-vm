@@ -1267,6 +1267,9 @@ class Runtime extends EventEmitter {
             orderBlocks: extensionInfo.orderBlocks,
         };
 
+        if (extensionInfo.orderBlocks) {
+            log.warn("Notice of deprecation: orderBlocks is deprecated, and will no longer be maintained. Please do not report issues regarding it.")
+        }
         if (extensionInfo.color) {
             categoryInfo.color = extensionInfo.color;
         } else if (extensionInfo.color1) {
