@@ -523,21 +523,26 @@ const serializeVariables = function (variables, runtime) {
     obj.variables = Object.create(null);
     obj.lists = Object.create(null);
     obj.broadcasts = Object.create(null);
+    obj.customVars = new Array();
     for (const varId in variables) {
         const v = variables[varId];
-        if (v.type === Variable.BROADCAST_MESSAGE_TYPE) {
-            obj.broadcasts[varId] = v.value; // name and value is the same for broadcast msgs
-            continue;
-        }
-        if (v.type === Variable.LIST_TYPE) {
-            obj.lists[varId] = [v.name, v.value.map(w => serializeVariableValue(w, runtime))];
-            continue;
-        }
 
-        // otherwise should be a scalar type
-        obj.variables[varId] = [v.name, serializeVariableValue(v.value, runtime)];
-        // only scalar vars have the potential to be cloud vars
-        if (v.isCloud) obj.variables[varId].push(true);
+        switch (v.type) {
+            case Variable.SCALAR_TYPE:
+                // otherwise should be a scalar type
+                obj.variables[varId] = [v.name, serializeVariableValue(v.value, runtime)];
+                // only scalar vars have the potential to be cloud vars
+                if (v.isCloud) obj.variables[varId].push(true);
+                break;
+            case Variable.BROADCAST_MESSAGE_TYPE:
+                obj.broadcasts[varId] = v.value; // name and value is the same for broadcast msgs
+                break;
+            case Variable.LIST_TYPE:
+                obj.lists[varId] = [v.name, v.value.map(w => serializeVariableValue(w, runtime))];
+                break;
+            default:
+                obj.customVars.push({ type: v.type, info: v.serialize() });
+        }
     }
     return obj;
 };
@@ -588,6 +593,7 @@ const serializeTarget = function (target, extensions, runtime) {
     obj.variables = vars.variables;
     obj.lists = vars.lists;
     obj.broadcasts = vars.broadcasts;
+    obj.customVars = vars.customVars;
     [obj.blocks, targetExtensions] = serializeBlocks(target.blocks);
     obj.comments = serializeComments(target.comments);
 
@@ -1274,7 +1280,7 @@ const parseScratchObject = function (object, runtime, pmVersion, extensions, zip
             if (!Object.prototype.hasOwnProperty.call(object.blocks, blockId)) continue;
             const blockJSON = object.blocks[blockId];
             blocks.createBlock(blockJSON);
-    
+
             if (
                 blockJSON.opcode === 'procedures_prototype' &&
                 blockJSON.mutation.global === 'true'
@@ -1358,6 +1364,23 @@ const parseScratchObject = function (object, runtime, pmVersion, extensions, zip
             // no need to explicitly set the value, variable constructor
             // sets the value to the same as the name for broadcast msgs
             target.variables[newBroadcast.id] = newBroadcast;
+        }
+    }
+    if (Object.prototype.hasOwnProperty.call(object, 'customVars')) {
+        for (const variable of object.customVars) {
+            if (Array.isArray(variable)) {
+                const newVariable = runtime.newVariableInstance( // legacy behavior
+                    ...variable
+                );
+                target.variables[variable[1]] = newVariable;
+                continue;
+            }
+
+            const newVariable = runtime.newVariableInstance(
+                    variable.type,
+                    ...variable.info
+                )
+            target.variables[variable.id] = newVariable;
         }
     }
     if (Object.prototype.hasOwnProperty.call(object, 'comments')) {
@@ -1636,7 +1659,7 @@ const deserializeConfig = function (config, runtime) {
         disableDirectionClamping: !!config.disableOffscreenRendering,
         disableOffscreenRendering: !!config.disableOffscreenRendering,
     });
-    
+
     runtime.setStageSize(config.stageSize?.width, config.stageSize?.height);
 
     if (runtime.vm && config.categoryOrdering) {
@@ -1702,7 +1725,7 @@ const deserialize = async function (json, runtime, zip, isSingleSprite) {
     if (!isSingleSprite) {
         runtime._globalProcedureSourceMap = {};
     }
-  
+
     let layerOrder;
 
     return fontPromise.then(() => targetObjects.map(target => parseScratchAssets(target, runtime, zip)))

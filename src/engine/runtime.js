@@ -2855,6 +2855,17 @@ class Runtime extends EventEmitter {
      * @param {Target} target target to add
      */
     addTarget (target) {
+        for (const varId in target.variables) {
+            // Scan for variables that must be recreated
+            const variable = target.variables[varId];
+            if (!variable.mustRecreate) continue;
+            const recreated = this.newVariableInstance(variable.type, ...variable.value);
+            if (recreated.mustRecreate) {
+                target.deleteVariable(varId);
+                continue;
+            }
+            target.variables[varId] = recreated;
+        }
         this.targets.push(target);
         this.executableTargets.push(target);
         if (target.isStage && !this._stageTarget) {
