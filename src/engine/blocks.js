@@ -87,7 +87,7 @@ class Blocks {
              * @type {object.<string, object>}
              */
             compiledScripts: {},
-            
+
             /**
              * tw: A cache of procedure code opcodes to a parsed intermediate representation
              * @type {object.<string, object>}
@@ -400,7 +400,7 @@ class Blocks {
                 }
             }
         }
-    
+
         for (const id in this._blocks) {
             if (!Object.prototype.hasOwnProperty.call(this._blocks, id)) continue;
             const block = this._blocks[id];
@@ -812,8 +812,10 @@ class Blocks {
                 };
 
                 // Update block value
-                if (args.name === 'VARIABLE' || args.name === 'LIST' ||
-                    args.name === 'BROADCAST_OPTION') {
+                if (
+                    this.runtime.core_variable_types.has(args.name) ||
+                    this.runtime._extensionVariables.has(args.name)
+                ) {
                     // Get variable name using the id in args.value.
                     const variable = this.runtime.getEditingTarget().lookupVariableById(args.value);
                     if (variable) {
