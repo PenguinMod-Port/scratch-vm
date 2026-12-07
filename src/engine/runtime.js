@@ -4326,7 +4326,7 @@ class Runtime extends EventEmitter {
      * @returns {null|string} name of the field that holds the variable information on the getter block
      */
     inferVariableFieldName(variable) {
-        if (core_variable_types.has(type)) {
+        if (core_variable_types.has(variable.type)) {
             switch (variable.type) {
                 case Variable.SCALAR:
                     return "VARIABLE";
@@ -4336,7 +4336,7 @@ class Runtime extends EventEmitter {
                     return null;
             };
         }
-        if (!this._extensionVariables.has(variable.customtype)) return null;
+        if (!this._extensionVariables.has(variable.customId)) return null;
 
         const getter = this.monitorBlocks.getBlock(variable.id);
         const field = Object.values(getter.fields).find(field => field?.id === variable.id);

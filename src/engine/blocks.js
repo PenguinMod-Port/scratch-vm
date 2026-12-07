@@ -813,8 +813,8 @@ class Blocks {
 
                 // Update block value
                 if (
-                    this.runtime.core_variable_types.has(args.name) ||
-                    this.runtime._extensionVariables.has(args.name)
+                    this.runtime.core_variable_types.has(args.type_) ||
+                    this.runtime._extensionVariables.has(args.type_)
                 ) {
                     // Get variable name using the id in args.value.
                     const variable = this.runtime.getEditingTarget().lookupVariableById(args.value);
@@ -880,8 +880,15 @@ class Blocks {
                 // A checkbox usually has a one to one correspondence with the monitor
                 // block but in the case of monitored reporters that have arguments,
                 // map the old id to a new id, creating a new monitor block if necessary
+                const is_variable_monitor =
+                    // We know for sure that these are monitors
+                    block.opcode !== 'data_variable' && block.opcode !== 'data_listcontents' ||
+                    (// infer if this is a getter by using block structure
+                        Object.keys(block.fields).length === 1
+                        && Object.prototype.isOwnProperty(block.fields[0], id).id === id
+                    );
                 if (block.fields && Object.keys(block.fields).length > 0 &&
-                    block.opcode !== 'data_variable' && block.opcode !== 'data_listcontents') {
+                    !is_variable_monitor) {
 
                     // This block has an argument which needs to get separated out into
                     // multiple monitor blocks with ids based on the selected argument

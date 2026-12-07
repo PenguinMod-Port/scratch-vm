@@ -351,6 +351,7 @@ class Target extends EventEmitter {
                         id: id,
                         element: 'field',
                         name: this.runtime.inferVariableFieldName(variable),
+                        type_: variable.type,
                         value: id
                     }, this.runtime);
                     const monitorBlock = blocks.getBlock(variable.id);
