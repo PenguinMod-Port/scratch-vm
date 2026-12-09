@@ -541,7 +541,7 @@ const serializeVariables = function (variables, runtime) {
                 obj.lists[varId] = [v.name, v.value.map(w => serializeVariableValue(w, runtime))];
                 break;
             default:
-                obj.customVars.push({ type: v.type, info: v.serialize() });
+                obj.customVars.push({ type: v.type, id: v.id, info: v.serialize() });
         }
     }
     return obj;
@@ -707,13 +707,17 @@ const serializeMonitors = function (monitors, runtime, extensions) {
                 height: monitorData.height,
                 x: monitorData.x - xOffset,
                 y: monitorData.y - yOffset,
-                visible: monitorData.visible
+                visible: monitorData.visible,
+
+                variableType: monitorData?.variableType,
+                variableId: monitorData?.variableId,
             };
             if (monitorData.mode !== 'list') {
                 serializedMonitor.sliderMin = monitorData.sliderMin;
                 serializedMonitor.sliderMax = monitorData.sliderMax;
                 serializedMonitor.isDiscrete = monitorData.isDiscrete;
             }
+
             return serializedMonitor;
         });
 };
@@ -1515,6 +1519,8 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
         fields[paramKey] = field;
     }
 
+
+
     // Variables, lists, and non-sprite-specific monitors, including any extension
     // monitors should already have the correct monitor ID serialized in the monitorData,
     // find the correct id for all other monitors.
@@ -1528,6 +1534,14 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
         // that had unsafe characters in the variable name (and then the name was
         // used as part of the variable ID when importing the project).
         monitorData.id = StringUtil.replaceUnsafeChars(monitorData.id);
+    }
+
+    const is_core_variable_type = runtime.core_variable_types.has(monitorData.variableType);
+    const is_variable_monitor = monitorData.variableType !== null;
+
+    const old_monitor_id = monitorData.variableId + "_" + Object.values(monitorData.params)?.[0];
+    if (!is_core_variable_type && monitorData.id === old_monitor_id && is_variable_monitor) {
+        monitorData.id = monitorData.variableId;
     }
 
     // If the runtime already has a monitor block for this monitor's id,
@@ -1555,7 +1569,10 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
             x: 0,
             y: 0,
             isMonitored: monitorData.visible,
-            targetId: monitorData.targetId
+            targetId: monitorData.targetId,
+
+            variableId: monitorData.variableId,
+            variableType: monitorData.variableType,
         };
 
         // Variables and lists have additional properties
@@ -1569,6 +1586,12 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
             const field = monitorBlock.fields.LIST;
             field.id = monitorData.id;
             field.variableType = Variable.LIST_TYPE;
+        }
+
+        if (!is_core_variable_type && is_variable_monitor) {
+            const field = Object.values(monitorBlock.fields)[0];
+            field.id = monitorData.variableId;
+            field.variableType = monitorData.variableType;
         }
 
         runtime.monitorBlocks.createBlock(monitorBlock);

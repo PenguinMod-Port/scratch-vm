@@ -935,6 +935,9 @@ class Blocks {
                 } else if (!wasMonitored && block.isMonitored) {
                     // Tries to show the monitor for specified block. If it doesn't exist, add the monitor.
                     if (!this.runtime.requestShowMonitor(block.id)) {
+                        const variable_field = Object.values(block.fields)
+                            .find(field => field?.id === block.id);
+                        console.debug(variable_field, variable_field?.id, variable_field?.variableType);
                         this.runtime.requestAddMonitor({
                             id: block.id,
                             targetId: block.targetId,
@@ -943,7 +946,10 @@ class Blocks {
                             params: this._getBlockParams(block),
                             // @todo(vm#565) for numerical values with decimals, some countries use comma
                             value: '',
-                            mode: block.opcode === 'data_listcontents' ? 'list' : 'default'
+                            mode: block.opcode === 'data_listcontents' ? 'list' : 'default',
+                            // extension variable fields
+                            variableId: variable_field?.id,
+                            variableType: variable_field?.variableType,
                         });
                     }
                 }
