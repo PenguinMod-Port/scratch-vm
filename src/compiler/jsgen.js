@@ -110,6 +110,7 @@ class JSGenerator {
         this.warpTimer = script.warpTimer;
 
         this.globalProcedureData = null;
+        this.procedureUpvars = {};
 
         this.allowReturns = false;
         this.isLastBlock = false;
@@ -208,6 +209,9 @@ class JSGenerator {
 
         case InputOpcode.PROCEDURE_ARGUMENT:
             return `p${node.index}`;
+        case InputOpcode.PM_PROCEDURE_UPVAR:
+            console.log(node.name, this.procedureUpvars);
+            return this.procedureUpvars[node.name] ? `${this.procedureUpvars[node.name]}.value` : 'null';
 
         case InputOpcode.ADDON_CALL:
             return `(${this.descendAddonCall(node)})`;
@@ -825,12 +829,12 @@ class JSGenerator {
             const procedureReference = `thread.procedures["${sanitize(procedureVariant)}"]`;
             const args = [];
             const tempFn = this.localVariables.next();
+            const upvarMap = Object.fromEntries(procedureData.upvars.map(v => [v, this.localVariables.next()]));
             for (let i = 0; i < node.arguments.length; i++) {
                 const input = node.arguments[i];
-                if (input instanceof IntermediateStack) {
-                    //is a stack input
-                    let stack = this.descendStackInline(input, {isWarp: procedureData.isWarp, allowReturns: true});
-                    args.push(`function*(thread, target, runtime, stage) {${stack}}`);
+                if (input instanceof IntermediateStack) { // is a stack input
+                    let stack = this.descendStackInline(input, {isWarp: procedureData.isWarp, procedureUpvars: {...this.procedureUpvars, ...upvarMap}, allowReturns: true});
+                    args.push(`function*(thread, target, runtime, stage${Object.values(upvarMap).map(v => `, ${v}`).join('')}) {${stack}}`);
                 } else {
                     // Only wrap in function if it's reevaluated
                     args.push(
@@ -920,7 +924,7 @@ class JSGenerator {
         case StackOpcode.PM_PROCEDURE_COMMANDARG:
             if (node.index !== -1) {
                 let outputVariable = this.localVariables.next();
-                this.source += `let ${outputVariable} = yield* (p${node.index} || function*(){})(thread, target, runtime, stage);\n`;
+                this.source += `let ${outputVariable} = yield* (p${node.index} || function*(){})(thread, target, runtime, stage${Object.values(this.script.upvars).map(v => `, ${this.procedureUpvars[v]}`).join('')});\n`;
                 this.source += `if (${outputVariable} !== undefined) { return ${outputVariable}; };\n`
             }
             break;
@@ -1526,12 +1530,12 @@ class JSGenerator {
             this.source += `thread.procedures["${sanitize(procedureVariant)}"](`;
             const args = [];
             const tempFn = this.localVariables.next();
+            const upvarMap = Object.fromEntries(procedureData.upvars.map(v => [v, this.localVariables.next()]));
             for (let i = 0; i < node.arguments.length; i++) {
-                const input = node.arguments[i]
-                if (input instanceof IntermediateStack) {
-                    //is a stack input
-                    let stack = this.descendStackInline(input, {isWarp: procedureData.isWarp, allowReturns: true});
-                    args.push(`function*(thread, target, runtime, stage) {${stack}}`);
+                const input = node.arguments[i];
+                if (input instanceof IntermediateStack) { // is a stack input
+                    let stack = this.descendStackInline(input, {isWarp: procedureData.isWarp, procedureUpvars: {...this.procedureUpvars, ...upvarMap}, allowReturns: true});
+                    args.push(`function*(thread, target, runtime, stage${Object.values(upvarMap).map(v => `, ${v}`).join('')}) {${stack}}`);
                 } else {
                     // Only wrap in function if it's reevaluated
                     args.push(
@@ -1554,6 +1558,10 @@ class JSGenerator {
             break;
         case StackOpcode.PM_PROCEDURE_SET:
             this.source += `p${node.index} = ${this.descendInput(node.value)};\n`;
+            break;
+        case StackOpcode.PM_PROCEDURE_SET_UPVAR:
+            if (!this.procedureUpvars[node.name]) return;
+            this.source += `${this.procedureUpvars[node.name]}.value = ${this.descendInput(node.value)};\n`;
             break;
 
         case StackOpcode.SENSING_TIMER_RESET:
@@ -1979,6 +1987,10 @@ class JSGenerator {
         }
         script += ') {\n';
 
+        for (let [upvar, variable] of Object.entries(this.procedureUpvars)) {
+            script += `let ${variable} = new Upvar("${sanitize(upvar)}");\n`
+        }
+
         if (!this.isProcedure) script += `try {\n`;
 
         // for (let i = 0; i < this.script.arguments.length; i++) {
@@ -2018,6 +2030,12 @@ class JSGenerator {
      */
     compile () {
         if (this.script.stack) {
+            // upvars
+            for (let upvar of this.script.upvars) {
+                let variable = this.localVariables.next();
+                this.procedureUpvars[upvar] = variable;
+            }
+
             let extensionIds = Object.keys(JSGenerator.compilerExtensions);
 
             for (let extensionId of extensionIds) {

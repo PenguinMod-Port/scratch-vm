@@ -747,6 +747,13 @@ runtimeFunctions.rangeOfNumbers = `const rangeOfNumbers = (...args) => Math.max(
 
 runtimeFunctions.stringify = `const stringify = (value) => value === null ? '' : '' + value`;
 
+runtimeFunctions.Upvar = `class Upvar {
+    constructor(name) {
+        this.name = name;
+        this.value = null;
+    }
+}`
+
 /**
  * Step a compiled thread.
  * @param {import("../engine/thread")} thread The thread to step.

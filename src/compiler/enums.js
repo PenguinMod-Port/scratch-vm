@@ -251,6 +251,7 @@ const StackOpcode = {
     PM_PROCEDURE_COMMANDARG: 'procedures.commandarg',
     PM_PROCEDURE_REEVALUATE: 'procedures.reevaluate',
     PM_PROCEDURE_SET: 'procedures.set',
+    PM_PROCEDURE_SET_UPVAR: 'procedures.setUpvar'
 };
 
 /**
@@ -465,6 +466,8 @@ const InputOpcode = {
 
     PROCEDURE_CALL: 'procedures.call',
     PROCEDURE_ARGUMENT: 'procedures.argument',
+
+    PM_PROCEDURE_UPVAR: 'procedures.upvar',
 
     TW_KEY_LAST_PRESSED: 'tw.lastKeyPressed'
 };

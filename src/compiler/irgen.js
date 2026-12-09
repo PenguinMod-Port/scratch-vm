@@ -126,6 +126,18 @@ class ScriptTreeGenerator {
         this.script.arguments = paramNames;
         this.script.argumentIds = paramIds;
 
+        const upvars = [];
+        const procComponents = procedureCode.split(/(?=[^\\]%[bsnaCpcelu])/).map(c => c.trim());
+        let i = 0;
+        for (let procComponent of procComponents) {
+            if (procComponent[0] !== "%") continue;
+            if (procComponent[1] === "u") {
+                upvars.push(paramNames[i]);
+            }
+            i++
+        }
+        this.script.upvars = upvars;
+
         if (this.blocks.isGlobalProcedure(procedureCode)) {
             this.script.globalProcedureData = this.blocks.getGlobalProcedureData(procedureCode);
         }
@@ -282,6 +294,12 @@ class ScriptTreeGenerator {
                 return this.createConstantInput(0);
             }
             return new IntermediateInput(InputOpcode.PROCEDURE_ARGUMENT, InputType.ANY, {index});
+        }
+
+        case 'argument_reporter_upvar': {
+            return new IntermediateInput(InputOpcode.PM_PROCEDURE_UPVAR, InputType.ANY, {
+                name: String(block.fields.VALUE.value)
+            });
         }
 
         //pm control
@@ -1892,14 +1910,20 @@ class ScriptTreeGenerator {
             }, true)
         case 'procedures_set': {
             let param = this.descendInputOfBlock(block, 'PARAM');
-            if (param.opcode !== InputOpcode.PROCEDURE_ARGUMENT) {
-                return new IntermediateStackBlock(StackOpcode.NOP);
-            }
 
-            return new IntermediateStackBlock(StackOpcode.PM_PROCEDURE_SET, {
-                index: param.inputs.index,
-                value: this.descendInputOfBlock(block, 'VALUE')
-            })
+            if (param.opcode === InputOpcode.PROCEDURE_ARGUMENT) {
+                return new IntermediateStackBlock(StackOpcode.PM_PROCEDURE_SET, {
+                    index: param.inputs.index,
+                    value: this.descendInputOfBlock(block, 'VALUE')
+                });
+            } else if (param.opcode === InputOpcode.PM_PROCEDURE_UPVAR) {
+                return new IntermediateStackBlock(StackOpcode.PM_PROCEDURE_SET_UPVAR, {
+                    name: param.inputs.name,
+                    value: this.descendInputOfBlock(block, 'VALUE')
+                });
+            }
+            
+            return new IntermediateStackBlock(StackOpcode.NOP);
         }
 
         case 'sensing_resettimer':
@@ -2196,7 +2220,7 @@ class ScriptTreeGenerator {
             inputs: {
                 code: procedureCode,
                 variant,
-                arguments: args,
+                arguments: args
             },
             yields: !this.script.isWarp && procedureCode === this.script.procedureCode
         };

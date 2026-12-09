@@ -341,7 +341,13 @@ class IntermediateScript {
          * @type {string[]}
          */
         this.argumentIds = [];
-        
+
+        /**
+         * list of upvars for procedure
+         * @type {string[]}
+         */
+        this.upvars = [];
+
         /**
          * Set of arguments that are reevaluated, if it is a procedure.
          * @type {Set<number>}
