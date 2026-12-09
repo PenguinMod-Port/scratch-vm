@@ -87,7 +87,7 @@ class Blocks {
              * @type {object.<string, object>}
              */
             compiledScripts: {},
-            
+
             /**
              * tw: A cache of procedure code opcodes to a parsed intermediate representation
              * @type {object.<string, object>}
@@ -301,7 +301,7 @@ class Blocks {
             const definitionBlock = target.blocks.getBlock(definitionId);
             if (!definitionBlock) return null;
 
-            const prototypeId = target.blocks.getBlock(definitionBlock.inputs.custom_block.block);
+            const prototypeId = definitionBlock.inputs.custom_block.block;
             const prototypeBlock = target.blocks.getBlock(prototypeId);
 
             return {
@@ -400,7 +400,7 @@ class Blocks {
                 }
             }
         }
-    
+
         for (const id in this._blocks) {
             if (!Object.prototype.hasOwnProperty.call(this._blocks, id)) continue;
             const block = this._blocks[id];
@@ -504,6 +504,7 @@ class Blocks {
                 id: e.blockId,
                 element: e.element,
                 name: e.name,
+                oldValue: e.oldValue,
                 value: e.newValue
             });
             break;
@@ -762,6 +763,10 @@ class Blocks {
         if (Object.prototype.hasOwnProperty.call(this._blocks, block.id)) {
             return;
         }
+        // No prototype pollution.
+        if (block.id === '__proto__') {
+            return;
+        }
         // Create new block.
         this._blocks[block.id] = block;
         // Push block id to scripts array.
@@ -798,16 +803,6 @@ class Blocks {
         if (typeof block === 'undefined') return;
         switch (args.element) {
             case 'field':
-                // TODO when the field of a monitored block changes,
-                // update the checkbox in the flyout based on whether
-                // a monitor for that current combination of selected parameters exists
-                // e.g.
-                // 1. check (current [v year])
-                // 2. switch dropdown in flyout block to (current [v minute])
-                // 3. the checkbox should become unchecked if we're not already
-                //    monitoring current minute
-
-
                 if (!block.fields[args.name]) {
                     block.fields[args.name] = {
                         name: args.name,
@@ -817,8 +812,10 @@ class Blocks {
                 };
 
                 // Update block value
-                if (args.name === 'VARIABLE' || args.name === 'LIST' ||
-                    args.name === 'BROADCAST_OPTION') {
+                if (
+                    this.runtime.core_variable_types.has(args.type_) ||
+                    this.runtime._extensionVariables.has(args.type_)
+                ) {
                     // Get variable name using the id in args.value.
                     const variable = this.runtime.getEditingTarget().lookupVariableById(args.value);
                     if (variable) {
@@ -839,6 +836,17 @@ class Blocks {
                             this._blocks[block.parent].fields.PROPERTY.value = 'x position';
                         }
                         this.runtime.requestBlocksUpdate();
+                    }
+
+                    if (block.opcode !== 'data_variable' && block.opcode !== 'data_listcontents') {
+                        // This block has an argument which needs to get separated out into
+                        // multiple monitor blocks with ids based on the selected argument
+                        const newId = getMonitorIdForBlockWithArgs(block.id, block.fields);
+
+                        // Check if a block with the new id already exists. If so, call to
+                        // check the checkbox, otherwise, uncheck it.
+                        const hasMonitor = this.runtime.monitorBlocks.getBlock(newId);
+                        this.runtime.updateFlyoutCheckbox(block.id, hasMonitor);
                     }
 
                     const flyoutBlock = block.shadow && block.parent ? this._blocks[block.parent] : block;
@@ -872,8 +880,15 @@ class Blocks {
                 // A checkbox usually has a one to one correspondence with the monitor
                 // block but in the case of monitored reporters that have arguments,
                 // map the old id to a new id, creating a new monitor block if necessary
+                const is_variable_monitor =
+                    // We know for sure that these are monitors
+                    block.opcode !== 'data_variable' && block.opcode !== 'data_listcontents' ||
+                    (// infer if this is a getter by using block structure
+                        Object.keys(block.fields).length === 1
+                        && Object.prototype.isOwnProperty(block.fields[0], id).id === id
+                    );
                 if (block.fields && Object.keys(block.fields).length > 0 &&
-                    block.opcode !== 'data_variable' && block.opcode !== 'data_listcontents') {
+                    !is_variable_monitor) {
 
                     // This block has an argument which needs to get separated out into
                     // multiple monitor blocks with ids based on the selected argument
@@ -920,7 +935,10 @@ class Blocks {
                 } else if (!wasMonitored && block.isMonitored) {
                     // Tries to show the monitor for specified block. If it doesn't exist, add the monitor.
                     if (!this.runtime.requestShowMonitor(block.id)) {
-                        this.runtime.requestAddMonitor(new MonitorRecord({
+                        const variable_field = Object.values(block.fields)
+                            .find(field => field?.id === block.id);
+                        console.debug(variable_field, variable_field?.id, variable_field?.variableType);
+                        this.runtime.requestAddMonitor({
                             id: block.id,
                             targetId: block.targetId,
                             spriteName: block.targetId ? this.runtime.getTargetById(block.targetId).getName() : null,
@@ -928,8 +946,11 @@ class Blocks {
                             params: this._getBlockParams(block),
                             // @todo(vm#565) for numerical values with decimals, some countries use comma
                             value: '',
-                            mode: block.opcode === 'data_listcontents' ? 'list' : 'default'
-                        }));
+                            mode: block.opcode === 'data_listcontents' ? 'list' : 'default',
+                            // extension variable fields
+                            variableId: variable_field?.id,
+                            variableType: variable_field?.variableType,
+                        });
                     }
                 }
                 break;
@@ -1366,7 +1387,7 @@ class Blocks {
             return null;
         }
         const spriteMenuNames = ['TOWARDS', 'TO', 'OBJECT', 'VIDEOONMENU2',
-            'DISTANCETOMENU', 'TOUCHINGOBJECTMENU', 'CLONE_OPTION'];
+            'DISTANCETOMENU', 'TOUCHINGOBJECTMENU', 'CLONE_OPTION', 'SPRITE'];
         for (let i = 0; i < spriteMenuNames.length; i++) {
             const menuName = spriteMenuNames[i];
             if (Object.prototype.hasOwnProperty.call(block.fields, menuName)) {

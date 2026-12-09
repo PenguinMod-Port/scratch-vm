@@ -47,6 +47,7 @@ class LambdaType {
         root.style.color = "var(--ui-primary)";
         root.style.padding = "4px";
         root.style.borderRadius = "4px";
+        root.style.height = "max-content";
         return root;
     }
 
@@ -237,6 +238,7 @@ class Extension {
             NEW: 'jwLambda.new',
             NEW_R: 'jwLambda.newR',
             THIS: 'jwLambda.this',
+            TIMES_EXECUTED: 'jwLambda.timesExecuted',
         };
 
         return {
@@ -261,6 +263,10 @@ class Extension {
                             }, true);
                         case 'jwLambda_this':
                             return new IntermediateInput(opcodes.THIS, InputType.ANY);
+                        case 'jwLambda_timesExecuted':
+                            return new IntermediateInput(opcodes.TIMES_EXECUTED, InputType.ANY, {
+                                lambda: this.descendInputOfBlock(block, 'LAMBDA'),
+                            });
                     }
                 },
                 command(block) {
@@ -279,7 +285,7 @@ class Extension {
 
                     switch (block.opcode) {
                         case opcodes.ARG:
-                            return `(typeof _jwLambdaArgument === "undefined" ? _jwLambdaArgument : _jwLambdaArgument)`;
+                            return `(typeof _jwLambdaArgument !== "undefined" ? _jwLambdaArgument : null)`;
                         case opcodes.EXECUTE:
                             return `(yield* vm.jwLambda.Type.toLambda(${this.descendInput(node.lambda)}).execute(${this.descendInput(node.arg)}, thread, target, runtime, stage))`;
                         case opcodes.NEW: {
@@ -297,7 +303,9 @@ class Extension {
                             return source;
                         }
                         case opcodes.THIS:
-                            return `(typeof _jwLambdaThis === "undefined" ? _jwLambdaThis : _jwLambdaThis)`;
+                            return `(typeof _jwLambdaThis !== "undefined" ? _jwLambdaThis : (new vm.jwLambda.Type()))`;
+                        case opcodes.TIMES_EXECUTED:
+                            return `(vm.jwLambda.Type.toLambda(${this.descendInput(node.lambda)}).timesExecuted)`;
                     }
                 },
                 command(block) {
@@ -317,11 +325,6 @@ class Extension {
     }
     rawLambda({RAW}) {
         return new Lambda.Type();
-    }
-
-    timesExecuted({LAMBDA}) {
-        LAMBDA = Lambda.Type.toLambda(LAMBDA);
-        return LAMBDA.timesExecuted;
     }
 }
 

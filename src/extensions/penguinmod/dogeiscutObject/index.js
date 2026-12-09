@@ -1182,7 +1182,7 @@ class Extension {
                                 object: this.descendInputOfBlock(block, 'OBJECT'),
                                 key: this.descendInputOfBlock(block, 'KEY'),
                                 value: this.descendInputOfBlock(block, 'VALUE'),
-                            });
+                            }, true);
                         case 'dogeiscutObject_basicSort':
                             return new IntermediateInput(opcodes.BASIC_SORT, InputType.CUSTOM_TYPE, {
                                 object: this.descendInputOfBlock(block, 'OBJECT'),
@@ -1219,7 +1219,7 @@ class Extension {
                             return new IntermediateStackBlock(opcodes.FOR_EACH, {
                                 object: this.descendInputOfBlock(block, 'OBJECT'),
                                 substack: this.descendSubstack(block, 'SUBSTACK'),
-                            });
+                            }, true);
                     }
                 }
             },

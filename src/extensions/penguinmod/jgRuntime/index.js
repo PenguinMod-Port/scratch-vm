@@ -818,7 +818,7 @@ class JgRuntimeBlocks {
     deleteSprite(args) {
         const target = this.runtime.getSpriteTargetByName(args.NAME);
         if (!target) return;
-        vm.deleteSpriteInternal(target.id);
+        vm.deleteSprite(target.id);
     }
 
     getDataOption(args, util) {

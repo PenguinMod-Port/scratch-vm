@@ -127,6 +127,13 @@ class Extension {
           if (hasRefreshReason) vm.runtime.requestBlocksUpdate();
         });
 
+        vm.runtime.on('targetWasRemoved', (target) => {
+            if (target.isOriginal) return;
+            const threads = vm.runtime.startHats('jwTargets_whenDeleted', {}, vm.runtime.getSpriteTargetByName(target.sprite.name));
+            const targetInstance = new Target.Type(target.id);
+            threads.forEach(thread => thread._jwTargetsWhenDeleted = targetInstance);
+        });
+
         vm.jwTargets = Target
         vm.runtime.registerSerializer(
             "jwTargets", 
@@ -188,6 +195,21 @@ class Extension {
                     }
                 },
                 {
+                    opcode: 'getVector',
+                    text: '[TARGET] [MENU]',
+                    blockType: BlockType.REPORTER,
+                    blockShape: BlockShape.LEAF,
+                    arguments: {
+                        TARGET: Target.Argument,
+                        MENU: {
+                            menu: "targetPropertyVector",
+                            defaultValue: "position"
+                        }
+                    },
+                    hideFromPalette: !vm.runtime.ext_jwVector,
+                    ...(vm.jwVector ? vm.jwVector.Block : {})
+                },
+                {
                     opcode: 'set',
                     text: 'set [TARGET] [MENU] to [VALUE]',
                     blockType: BlockType.COMMAND,
@@ -198,15 +220,28 @@ class Extension {
                             defaultValue: "x"
                         },
                         VALUE: {
-                            type: ArgumentType.STRING,
-                            exemptFromNormalization: true
+                            type: ArgumentType.STRING
                         }
                     }
+                },
+                {
+                    opcode: 'setVector',
+                    text: 'set [TARGET] [MENU] to [VALUE]',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        TARGET: Target.Argument,
+                        MENU: {
+                            menu: "targetPropertyVector",
+                            defaultValue: "position"
+                        },
+                        VALUE: (vm.jwVector ? vm.jwVector.Argument : {})
+                    },
+                    hideFromPalette: !vm.runtime.ext_jwVector
                 },
                 '---',
                 {
                     opcode: 'isClone',
-                    text: 'is [TARGET] a clone',
+                    text: 'is [TARGET] a clone?',
                     blockType: BlockType.BOOLEAN,
                     arguments: {
                         TARGET: Target.Argument
@@ -214,7 +249,7 @@ class Extension {
                 },
                 {
                     opcode: 'isTouching',
-                    text: 'is [A] touching [B]',
+                    text: 'is [A] touching [B]?',
                     blockType: BlockType.BOOLEAN,
                     arguments: {
                         A: Target.Argument,
@@ -223,13 +258,21 @@ class Extension {
                 },
                 {
                     opcode: 'isTouchingObject',
-                    text: 'is [A] touching [B]',
+                    text: 'is [A] touching [B]?',
                     blockType: BlockType.BOOLEAN,
                     arguments: {
                         A: Target.Argument,
                         B: {
                             menu: "touchingObject"
                         },
+                    }
+                },
+                {
+                    opcode: 'isExisting',
+                    text: 'does [TARGET] exist?',
+                    blockType: BlockType.BOOLEAN,
+                    arguments: {
+                        TARGET: Target.Argument
                     }
                 },
                 '---',
@@ -286,6 +329,26 @@ class Extension {
                     arguments: {
                         TARGET: Target.Argument
                     }
+                },
+                '---',
+                {
+                    opcode: 'whenDeleted',
+                    text: 'when clone deleted [UPVAR]',
+                    blockType: BlockType.EVENT,
+                    isEdgeActivated: false,
+                    allowMultipleThreads: true,
+                    arguments: {
+                        UPVAR: {
+                            fillIn: 'whenDeletedTarget'
+                        }
+                    }
+                },
+                {
+                    opcode: 'whenDeletedTarget',
+                    text: 'deleted clone',
+                    hideFromPalette: true,
+                    canDragDuplicate: true,
+                    ...Target.Block
                 },
                 '---',
                 {
@@ -363,6 +426,13 @@ class Extension {
                         "volume"
                     ]
                 },
+                targetPropertyVector: {
+                    acceptReporters: true,
+                    items: [
+                        "position",
+                        "stretch"
+                    ]
+                },
                 touchingObject: [
                     { text: "mouse-pointer", value: "_mouse_" },
                     { text: "edge", value: "_edge_" }
@@ -403,14 +473,14 @@ class Extension {
     }
 
     get({TARGET, MENU}) {
-        TARGET = Target.Type.toTarget(TARGET)
-        MENU = Cast.toString(MENU)
+        TARGET = Target.Type.toTarget(TARGET);
+        MENU = Cast.toString(MENU).toLowerCase();
 
-        if (!TARGET.target) return ""
+        if (MENU === "id") return TARGET.targetId;
+        if (!TARGET.target) return null;
 
         switch(MENU) {
             case "name": return TARGET.target.sprite.name
-            case "id": return TARGET.target.id
             case "x": return TARGET.target.x
             case "y": return TARGET.target.y
             case "direction": return TARGET.target.direction
@@ -424,7 +494,23 @@ class Extension {
             case "volume": return TARGET.target.volume
         }
 
-        return ""
+        return null;
+    }
+
+    getVector({TARGET, MENU}) {
+        if (!vm.jwVector) return;
+
+        TARGET = Target.Type.toTarget(TARGET);
+        MENU = Cast.toString(MENU);
+
+        if (!TARGET.target) return new vm.jwVector.Type();
+
+        switch (MENU) {
+            case "position": return new vm.jwVector.Type(TARGET.target.x, TARGET.target.y);
+            case "stretch": return new vm.jwVector.Type(...TARGET.target.stretch);
+        }
+
+        return new vm.jwVector.Type();
     }
 
     set({TARGET, MENU, VALUE}) {
@@ -471,6 +557,21 @@ class Extension {
         }
     }
 
+    setVector({TARGET, MENU, VALUE}) {
+        if (!vm.jwVector) return;
+
+        TARGET = Target.Type.toTarget(TARGET);
+        MENU = Cast.toString(MENU);
+        VALUE = vm.jwVector.Type.toVector(VALUE);
+
+        if (!TARGET.target) return;
+
+        switch (MENU) {
+            case "position": TARGET.target.setXY(VALUE.x, VALUE.y); break;
+            case "stretch": TARGET.target.setStretch(VALUE.x, VALUE.y); break;
+        }
+    }
+
     isClone({TARGET}) {
         TARGET = Target.Type.toTarget(TARGET)
         if (!TARGET.target) return false
@@ -493,6 +594,12 @@ class Extension {
         if (!A.target) return false
 
         return A.target.isTouchingObject(B)
+    }
+
+    isExisting({TARGET}) {
+        TARGET = Target.Type.toTarget(TARGET);
+
+        return !!TARGET.target;
     }
 
     getVar({TARGET, NAME}) {
@@ -541,8 +648,11 @@ class Extension {
         if (!TARGET.target) return
         if (TARGET.target.isOriginal) return
 
-        vm.runtime.stopForTarget(TARGET.target)
-        vm.runtime.disposeTarget(TARGET.target)
+        TARGET.target.sprite.removeClone(TARGET.target);
+    }
+
+    whenDeletedTarget({}, util) {
+        return util.thread._jwTargetsWhenDeleted ?? new Target.Type();
     }
 
     all() {
