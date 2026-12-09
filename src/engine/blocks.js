@@ -87,7 +87,7 @@ class Blocks {
              * @type {object.<string, object>}
              */
             compiledScripts: {},
-            
+
             /**
              * tw: A cache of procedure code opcodes to a parsed intermediate representation
              * @type {object.<string, object>}
@@ -400,7 +400,7 @@ class Blocks {
                 }
             }
         }
-    
+
         for (const id in this._blocks) {
             if (!Object.prototype.hasOwnProperty.call(this._blocks, id)) continue;
             const block = this._blocks[id];
@@ -812,8 +812,10 @@ class Blocks {
                 };
 
                 // Update block value
-                if (args.name === 'VARIABLE' || args.name === 'LIST' ||
-                    args.name === 'BROADCAST_OPTION') {
+                if (
+                    this.runtime.core_variable_types.has(args.type_) ||
+                    this.runtime._extensionVariables.has(args.type_)
+                ) {
                     // Get variable name using the id in args.value.
                     const variable = this.runtime.getEditingTarget().lookupVariableById(args.value);
                     if (variable) {
@@ -878,8 +880,15 @@ class Blocks {
                 // A checkbox usually has a one to one correspondence with the monitor
                 // block but in the case of monitored reporters that have arguments,
                 // map the old id to a new id, creating a new monitor block if necessary
+                const is_variable_monitor =
+                    // We know for sure that these are monitors
+                    block.opcode !== 'data_variable' && block.opcode !== 'data_listcontents' ||
+                    (// infer if this is a getter by using block structure
+                        Object.keys(block.fields).length === 1
+                        && Object.prototype.isOwnProperty(block.fields[0], id).id === id
+                    );
                 if (block.fields && Object.keys(block.fields).length > 0 &&
-                    block.opcode !== 'data_variable' && block.opcode !== 'data_listcontents') {
+                    !is_variable_monitor) {
 
                     // This block has an argument which needs to get separated out into
                     // multiple monitor blocks with ids based on the selected argument
@@ -926,6 +935,9 @@ class Blocks {
                 } else if (!wasMonitored && block.isMonitored) {
                     // Tries to show the monitor for specified block. If it doesn't exist, add the monitor.
                     if (!this.runtime.requestShowMonitor(block.id)) {
+                        const variable_field = Object.values(block.fields)
+                            .find(field => field?.id === block.id);
+                        console.debug(variable_field, variable_field?.id, variable_field?.variableType);
                         this.runtime.requestAddMonitor({
                             id: block.id,
                             targetId: block.targetId,
@@ -934,7 +946,10 @@ class Blocks {
                             params: this._getBlockParams(block),
                             // @todo(vm#565) for numerical values with decimals, some countries use comma
                             value: '',
-                            mode: block.opcode === 'data_listcontents' ? 'list' : 'default'
+                            mode: block.opcode === 'data_listcontents' ? 'list' : 'default',
+                            // extension variable fields
+                            variableId: variable_field?.id,
+                            variableType: variable_field?.variableType,
                         });
                     }
                 }

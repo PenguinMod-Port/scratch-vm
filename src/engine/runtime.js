@@ -231,6 +231,12 @@ let stepThreadsProfilerId = -1;
  */
 let rendererDrawProfilerId = -1;
 
+const core_variable_types = new Set([
+    Variable.SCALAR_TYPE,
+    Variable.LIST_TYPE,
+    Variable.BROADCAST_MESSAGE_TYPE
+]);
+
 /**
  * Manages targets, scripts, and the sequencer.
  * @constructor
@@ -591,7 +597,7 @@ class Runtime extends EventEmitter {
          * Manages extension tabs.
          */
         this.tabManager = new TabManager(this);
-      
+
         /**
          * Total number of blocks in project.
          * @type {Number}
@@ -619,6 +625,14 @@ class Runtime extends EventEmitter {
 
         // stepping thread for pausing while in a thread
         this.steppingThread = null;
+
+
+        /**
+         * @type {Map<string, object>}
+         */
+        this._extensionVariables = new Map();
+
+        this.core_variable_types = core_variable_types;
     }
 
     /**
@@ -1187,7 +1201,7 @@ class Runtime extends EventEmitter {
         OldCompiler.IRGeneratorStub.setExtensionIr(extensionId, information.ir);
         OldCompiler.JSGeneratorStub.setExtensionJs(extensionId, information.js);
     }
-    
+
     /**
      * Allows AudioContexts and GainNodes from an extension to respect addons and runtime pausing by default.
      * If audioContext is not supplied, recording addon + pause button will not work with the extension this way.
@@ -1249,9 +1263,13 @@ class Runtime extends EventEmitter {
             name: maybeFormatMessage(extensionInfo.name),
             showStatusButton: extensionInfo.showStatusButton,
             blockIconURI: extensionInfo.blockIconURI,
-            menuIconURI: extensionInfo.menuIconURI
+            menuIconURI: extensionInfo.menuIconURI,
+            orderBlocks: extensionInfo.orderBlocks,
         };
 
+        if (extensionInfo.orderBlocks) {
+            log.warn("Notice of deprecation: orderBlocks is deprecated, and will no longer be maintained. Please do not report issues regarding it.")
+        }
         if (extensionInfo.color) {
             categoryInfo.color = extensionInfo.color;
         } else if (extensionInfo.color1) {
@@ -1455,13 +1473,13 @@ class Runtime extends EventEmitter {
 
             case MenuType.VARIABLE:
                 throw new Error("Variable dropdown is currently unimplemented, do not use.");
-                // delete baseJson.args0[0].options;
-                // baseJson.args0[0].variableTypes = [
-                //     menuInfo.variableType === 'scalar' ? Variable.SCALAR_TYPE : menuInfo.variableType
-                // ];
-                // baseJson.args0[0].variable = menuInfo.defaultName;
-                // baseJson.args0[0].type = 'field_variable';
-                // break;
+                delete baseJson.args0[0].options;
+                baseJson.args0[0].variableTypes = [
+                    menuInfo.variableType === 'scalar' ? Variable.SCALAR_TYPE : menuInfo.variableType
+                ];
+                baseJson.args0[0].variable = menuInfo.defaultName;
+                baseJson.args0[0].type = 'field_variable';
+                break;
         }
 
         return { json: baseJson };
@@ -1481,7 +1499,7 @@ class Runtime extends EventEmitter {
         const menuId = this._makeExtensionMenuId(menuName, categoryInfo.id);
         const menuItems = this._convertMenuItems(menuInfo.items);
         if (menuInfo.variableType || menuInfo.defaultName) {
-            throw new Error("Variable dropdown is currently unimplemented, do not use.");
+            //throw new Error("Variable dropdown is currently unimplemented, do not use.");
         }
         return {
             json: {
@@ -2189,7 +2207,7 @@ class Runtime extends EventEmitter {
                         fieldName = placeholder;
                     }
                 }
-                
+
             } else {
                 valueName = placeholder;
                 shadowType = (argTypeInfo.shadow && argTypeInfo.shadow.type) || null;
@@ -2252,13 +2270,15 @@ class Runtime extends EventEmitter {
                 statusButtonXML = 'showStatusButton="true"';
             }
 
+            const orderBlocks = categoryInfo.orderBlocks ?? (blocks => blocks);
+
             let xml = `<category name="${xmlEscape(name)}"`;
             xml += ` id="${xmlEscape(categoryInfo.id)}"`;
             xml += ` ${statusButtonXML}`;
             xml += ` ${colorXML}`;
             xml += ` ${textColorXML}`;
             xml += ` ${menuIconXML}>`;
-            xml += paletteBlocks.map(block => block.xml).join('');
+            xml += orderBlocks(paletteBlocks.map(block => block.xml)).join('');
             xml += '</category>';
 
             return {
@@ -2835,6 +2855,17 @@ class Runtime extends EventEmitter {
      * @param {Target} target target to add
      */
     addTarget (target) {
+        for (const varId in target.variables) {
+            // Scan for variables that must be recreated
+            const variable = target.variables[varId];
+            if (!variable.mustRecreate) continue;
+            const recreated = this.newVariableInstance(variable.type, ...variable.value);
+            if (recreated.mustRecreate) {
+                target.deleteVariable(varId);
+                continue;
+            }
+            target.variables[varId] = recreated;
+        }
         this.targets.push(target);
         this.executableTargets.push(target);
         if (target.isStage && !this._stageTarget) {
@@ -3108,7 +3139,7 @@ class Runtime extends EventEmitter {
         // pm: RUNTIME_STEP_START runs before BEFORE_EXECUTE
         // this runs before any processing of this new step
         this.emit(Runtime.RUNTIME_STEP_START);
-      
+
         if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.RUNTIME;
 
         if (this.interpolationEnabled) {
@@ -3201,7 +3232,7 @@ class Runtime extends EventEmitter {
         }
 
         if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.IDLE;
-      
+
         // pm: RUNTIME_STEP_END runs after AFTER_EXECUTE
         this.emit(Runtime.RUNTIME_STEP_END);
     }
@@ -4151,7 +4182,7 @@ class Runtime extends EventEmitter {
     }
 
     /* deprecated camera stuff */
-    
+
     /**
      * gets a screen, if no screen can be found it will create one
      * @param {string} screen the screen to get
@@ -4222,7 +4253,7 @@ class Runtime extends EventEmitter {
 
         if (this.compilerOptions.strictEquality) {
             if (a === null || b === null) return false;
-            
+
             let aC = this.isCustomType(a);
             let bC = this.isCustomType(b);
             if (aC !== bC) return false;
@@ -4271,6 +4302,59 @@ class Runtime extends EventEmitter {
      */
     publishGlobalProcMutations (mutations) {
         alert("Error: GUI has not overridden 'publishGlobalProcMutations'")
+    }
+
+    /**
+     * @param {string} type name of the variable type
+     * @param {Object} var_class class of the variable
+     */
+    registerVariable(type, var_class) {
+        this._extensionVariables.set(type, var_class);
+    }
+
+    /**
+     * @param {string} type name of the variable type
+     */
+    unregisterVariable(type) {
+        this._extensionVariables.delete(type);
+    }
+
+    /**
+     * @param {string} type name of the variable type
+     * @param {...any} args arguments passed down to the variable
+     * @returns {Variable|{"type": string, "value": any[], "mustRecreate": true}}
+     */
+    newVariableInstance(type, ...args) {
+        if (core_variable_types.has(type)) {
+            args.splice(2, 0, type);
+            return new Variable(...args);
+        }
+        if (!this._extensionVariables.has(type)) return { type, value: args, mustRecreate: true };
+
+        const type_class = this._extensionVariables.get(type);
+        return new type_class(this, ...args);
+    }
+
+    /**
+     * @param {Variable} variable
+     * @returns {null|string} name of the field that holds the variable information on the getter block
+     */
+    inferVariableFieldName(variable) {
+        if (core_variable_types.has(variable.type)) {
+            switch (variable.type) {
+                case Variable.SCALAR:
+                    return "VARIABLE";
+                case Variable.LIST:
+                    return "LIST";
+                default:
+                    return null;
+            };
+        }
+        if (!this._extensionVariables.has(variable.customId)) return null;
+
+        const getter = this.monitorBlocks.getBlock(variable.id);
+        const field = Object.values(getter.fields).find(field => field?.id === variable.id);
+        return field.name;
     }
 }
 

@@ -523,21 +523,26 @@ const serializeVariables = function (variables, runtime) {
     obj.variables = Object.create(null);
     obj.lists = Object.create(null);
     obj.broadcasts = Object.create(null);
+    obj.customVars = new Array();
     for (const varId in variables) {
         const v = variables[varId];
-        if (v.type === Variable.BROADCAST_MESSAGE_TYPE) {
-            obj.broadcasts[varId] = v.value; // name and value is the same for broadcast msgs
-            continue;
-        }
-        if (v.type === Variable.LIST_TYPE) {
-            obj.lists[varId] = [v.name, v.value.map(w => serializeVariableValue(w, runtime))];
-            continue;
-        }
 
-        // otherwise should be a scalar type
-        obj.variables[varId] = [v.name, serializeVariableValue(v.value, runtime)];
-        // only scalar vars have the potential to be cloud vars
-        if (v.isCloud) obj.variables[varId].push(true);
+        switch (v.type) {
+            case Variable.SCALAR_TYPE:
+                // otherwise should be a scalar type
+                obj.variables[varId] = [v.name, serializeVariableValue(v.value, runtime)];
+                // only scalar vars have the potential to be cloud vars
+                if (v.isCloud) obj.variables[varId].push(true);
+                break;
+            case Variable.BROADCAST_MESSAGE_TYPE:
+                obj.broadcasts[varId] = v.value; // name and value is the same for broadcast msgs
+                break;
+            case Variable.LIST_TYPE:
+                obj.lists[varId] = [v.name, v.value.map(w => serializeVariableValue(w, runtime))];
+                break;
+            default:
+                obj.customVars.push({ type: v.type, id: v.id, info: v.serialize() });
+        }
     }
     return obj;
 };
@@ -588,6 +593,7 @@ const serializeTarget = function (target, extensions, runtime) {
     obj.variables = vars.variables;
     obj.lists = vars.lists;
     obj.broadcasts = vars.broadcasts;
+    obj.customVars = vars.customVars;
     [obj.blocks, targetExtensions] = serializeBlocks(target.blocks);
     obj.comments = serializeComments(target.comments);
 
@@ -701,13 +707,17 @@ const serializeMonitors = function (monitors, runtime, extensions) {
                 height: monitorData.height,
                 x: monitorData.x - xOffset,
                 y: monitorData.y - yOffset,
-                visible: monitorData.visible
+                visible: monitorData.visible,
+
+                variableType: monitorData?.variableType,
+                variableId: monitorData?.variableId,
             };
             if (monitorData.mode !== 'list') {
                 serializedMonitor.sliderMin = monitorData.sliderMin;
                 serializedMonitor.sliderMax = monitorData.sliderMax;
                 serializedMonitor.isDiscrete = monitorData.isDiscrete;
             }
+
             return serializedMonitor;
         });
 };
@@ -1274,7 +1284,7 @@ const parseScratchObject = function (object, runtime, pmVersion, extensions, zip
             if (!Object.prototype.hasOwnProperty.call(object.blocks, blockId)) continue;
             const blockJSON = object.blocks[blockId];
             blocks.createBlock(blockJSON);
-    
+
             if (
                 blockJSON.opcode === 'procedures_prototype' &&
                 blockJSON.mutation.global === 'true'
@@ -1358,6 +1368,23 @@ const parseScratchObject = function (object, runtime, pmVersion, extensions, zip
             // no need to explicitly set the value, variable constructor
             // sets the value to the same as the name for broadcast msgs
             target.variables[newBroadcast.id] = newBroadcast;
+        }
+    }
+    if (Object.prototype.hasOwnProperty.call(object, 'customVars')) {
+        for (const variable of object.customVars) {
+            if (Array.isArray(variable)) {
+                const newVariable = runtime.newVariableInstance( // legacy behavior
+                    ...variable
+                );
+                target.variables[variable[1]] = newVariable;
+                continue;
+            }
+
+            const newVariable = runtime.newVariableInstance(
+                    variable.type,
+                    ...variable.info
+                )
+            target.variables[variable.id] = newVariable;
         }
     }
     if (Object.prototype.hasOwnProperty.call(object, 'comments')) {
@@ -1492,6 +1519,8 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
         fields[paramKey] = field;
     }
 
+
+
     // Variables, lists, and non-sprite-specific monitors, including any extension
     // monitors should already have the correct monitor ID serialized in the monitorData,
     // find the correct id for all other monitors.
@@ -1505,6 +1534,14 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
         // that had unsafe characters in the variable name (and then the name was
         // used as part of the variable ID when importing the project).
         monitorData.id = StringUtil.replaceUnsafeChars(monitorData.id);
+    }
+
+    const is_core_variable_type = runtime.core_variable_types.has(monitorData.variableType);
+    const is_variable_monitor = monitorData.variableType !== null;
+
+    const old_monitor_id = monitorData.variableId + "_" + Object.values(monitorData.params)?.[0];
+    if (!is_core_variable_type && monitorData.id === old_monitor_id && is_variable_monitor) {
+        monitorData.id = monitorData.variableId;
     }
 
     // If the runtime already has a monitor block for this monitor's id,
@@ -1532,7 +1569,10 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
             x: 0,
             y: 0,
             isMonitored: monitorData.visible,
-            targetId: monitorData.targetId
+            targetId: monitorData.targetId,
+
+            variableId: monitorData.variableId,
+            variableType: monitorData.variableType,
         };
 
         // Variables and lists have additional properties
@@ -1546,6 +1586,12 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
             const field = monitorBlock.fields.LIST;
             field.id = monitorData.id;
             field.variableType = Variable.LIST_TYPE;
+        }
+
+        if (!is_core_variable_type && is_variable_monitor) {
+            const field = Object.values(monitorBlock.fields)[0];
+            field.id = monitorData.variableId;
+            field.variableType = monitorData.variableType;
         }
 
         runtime.monitorBlocks.createBlock(monitorBlock);
@@ -1636,7 +1682,7 @@ const deserializeConfig = function (config, runtime) {
         disableDirectionClamping: !!config.disableOffscreenRendering,
         disableOffscreenRendering: !!config.disableOffscreenRendering,
     });
-    
+
     runtime.setStageSize(config.stageSize?.width, config.stageSize?.height);
 
     if (runtime.vm && config.categoryOrdering) {
@@ -1702,7 +1748,7 @@ const deserialize = async function (json, runtime, zip, isSingleSprite) {
     if (!isSingleSprite) {
         runtime._globalProcedureSourceMap = {};
     }
-  
+
     let layerOrder;
 
     return fontPromise.then(() => targetObjects.map(target => parseScratchAssets(target, runtime, zip)))

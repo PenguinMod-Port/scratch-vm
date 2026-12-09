@@ -297,6 +297,8 @@ class ExtensionManager {
                 dispatch.callSync('extensions', 'registerExtensionServiceSync', serviceName);
                 this._loadedExtensions.set(extensionInfo.id, serviceName);
 
+                this.runtime.compilerRegisterExtension(extensionInfo.id, extensionObject);
+
                 await this.loadNewDependencies(extensionInfo.id);
             }
 

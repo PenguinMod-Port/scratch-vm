@@ -70,6 +70,9 @@ class MonitorRecord {
         this.width = delta.width ?? 0;
         this.height = delta.height ?? 0;
         this.visible = delta.visible ?? true;
+
+        this.variableId = delta.variableId;
+        this.variableType = delta.variableType;
     }
 
     /**
@@ -93,6 +96,8 @@ class MonitorRecord {
         case 'width': return this.width;
         case 'height': return this.height;
         case 'visible': return this.visible;
+        case 'variableType': return this.variableType;
+        case 'variableId': return this.variableId;
         }
         return null;
     }
@@ -176,6 +181,16 @@ class MonitorRecord {
 
         if (defined(delta.visible) && !Object.is(this.visible, delta.visible)) {
             this.visible = delta.visible;
+            didChange = true;
+        }
+
+        if (defined(delta.variableType) && !Object.is(this.variableType, delta.variableType)) {
+            this.variableType = delta.variableType;
+            didChange = true;
+        }
+
+        if (defined(delta.variableId) && !Object.is(this.variableId, delta.variableId)) {
+            this.variableId = delta.variableId;
             didChange = true;
         }
 
