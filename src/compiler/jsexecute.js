@@ -118,6 +118,12 @@ runtimeFunctions.waitPromise = `const waitPromise = function*(promise) {
  * @param {unknown} promise The value to check
  * @returns {promise is PromiseLike} True if the value is Promise-like (has a .then())
  */
+runtimeFunctions.isPromise = `const isPromise = value => (
+    // see engine/execute.js
+    value !== null &&
+    typeof value === 'object' &&
+    typeof value.then === 'function'
+);`;
 
 /**
  * executeInCompatibilityLayer: Execute a scratch-vm primitive.
@@ -129,12 +135,6 @@ runtimeFunctions.waitPromise = `const waitPromise = function*(promise) {
  * @returns {*} the value returned by the block, if any.
  */
 runtimeFunctions.executeInCompatibilityLayer = `let hasResumedFromPromise = false;
-const isPromise = value => (
-    // see engine/execute.js
-    value !== null &&
-    typeof value === 'object' &&
-    typeof value.then === 'function'
-);
 const executeInCompatibilityLayer = function*(inputs, blockFunction, isWarp, useFlags, blockId, branchInfo) {
     const thread = globalState.thread;
     const blockUtility = globalState.blockUtility;
