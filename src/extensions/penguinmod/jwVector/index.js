@@ -58,6 +58,10 @@ class VectorType {
         return this.components.join(",");
     }
 
+    toReporterContent() {
+        return span(`(${this.components.join(', ')})`);
+    }
+
     get x() { return this.components[0] ?? 0; }
     get y() { return this.components[1] ?? 0; }
     get z() { return this.components[2] ?? 0; }
@@ -85,6 +89,7 @@ class VectorType {
 
     /**
      * @param  {...VectorType} vectors 
+     * @returns {VectorType}
      */
     static add(...vectors) {
         const outputDimension = vectors.reduce((o, v) => Math.max(o, v.components.length), 0);
@@ -97,6 +102,7 @@ class VectorType {
 
     /**
      * @param  {...VectorType} vectors 
+     * @returns {VectorType}
      */
     static subtract(...vectors) {
         const outputDimension = vectors.reduce((o, v) => Math.max(o, v.components.length), 0);
@@ -109,6 +115,7 @@ class VectorType {
 
     /**
      * @param  {...VectorType} vectors 
+     * @returns {VectorType}
      */
     static multiply(...vectors) {
         const outputDimension = vectors.reduce((o, v) => Math.max(o, v.components.length), 0);
@@ -120,7 +127,8 @@ class VectorType {
     }
 
     /**
-     * @param  {...VectorType} vectors 
+     * @param {...VectorType} vectors 
+     * @returns {VectorType}
      */
     static divide(...vectors) {
         const outputDimension = vectors.reduce((o, v) => Math.max(o, v.components.length), 0);
@@ -137,6 +145,39 @@ class VectorType {
 
     divide(factor) {
         return new VectorType(...this.components.map(v => v / factor));
+    }
+
+    /**
+     * @param {VectorType} other 
+     * @returns {number}
+     */
+    dot(other) {
+        const smallestDimension = Math.min(this.components.length, other.components.length);
+        let output = 0;
+        for (let i = 0; i < smallestDimension; i++) {
+            output += this.components[i] * other.components[i];
+        }
+        return output;
+    }
+
+    normalize() {
+        return this.divide(this.magnitude);
+    }
+
+    abs() {
+        return new VectorType(...this.components.map(v => Math.abs(v)));
+    }
+
+    round() {
+        return new VectorType(...this.components.map(v => Math.round(v)));
+    }
+
+    ceil() {
+        return new VectorType(...this.components.map(v => Math.ceil(v)));
+    }
+
+    floor() {
+        return new VectorType(...this.components.map(v => Math.floor(v)));
     }
 }
 
@@ -177,10 +218,12 @@ class Extension {
                     text: 'x: [X] y: [Y]',
                     arguments: {
                         X: {
-                            type: ArgumentType.NUMBER
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
                         },
                         Y: {
-                            type: ArgumentType.NUMBER
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 2
                         }
                     },
                     ...jwVector.Block
@@ -190,13 +233,16 @@ class Extension {
                     text: 'x: [X] y: [Y] z: [Z]',
                     arguments: {
                         X: {
-                            type: ArgumentType.NUMBER
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
                         },
                         Y: {
-                            type: ArgumentType.NUMBER
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 2
                         },
                         Z: {
-                            type: ArgumentType.NUMBER
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 3
                         }
                     },
                     ...jwVector.Block
@@ -208,7 +254,7 @@ class Extension {
                     arguments: {
                         X: {
                             type: ArgumentType.NUMBER,
-                            defaultValue: 0
+                            defaultValue: 1
                         },
                         Y: {
                             type: ArgumentType.ANGLE,
@@ -401,6 +447,51 @@ class Extension {
                     },
                     ...jwVector.Block
                 },
+                {
+                    opcode: 'dot',
+                    text: '[X] ⋅ [Y]',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        X: jwVector.Argument,
+                        Y: jwVector.Argument
+                    }
+                },
+                "---",
+                {
+                    opcode: 'magnitude',
+                    text: 'magnitude of [VECTOR]',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        VECTOR: jwVector.Argument
+                    }
+                },
+                {
+                    opcode: 'normalize',
+                    text: 'normalize [VECTOR]',
+                    arguments: {
+                        VECTOR: jwVector.Argument
+                    },
+                    ...jwVector.Block
+                },
+                {
+                    opcode: 'absolute',
+                    text: 'absolute [VECTOR]',
+                    arguments: {
+                        VECTOR: jwVector.Argument
+                    },
+                    ...jwVector.Block
+                },
+                {
+                    opcode: 'round',
+                    text: '[ROUNDING] of [VECTOR]',
+                    arguments: {
+                        ROUNDING: {
+                            menu: 'roundingFunctions',
+                        },
+                        VECTOR: jwVector.Argument
+                    },
+                    ...jwVector.Block
+                },
             ],
             menus: {
                 component: {
@@ -410,7 +501,15 @@ class Extension {
                         { text: 'y', value: 'y' },
                         { text: 'z', value: 'z' }
                     ]
-                }
+                },
+                roundingFunctions: {
+                    type: MenuType.STRICT,
+                    items: [
+                        { text: 'round', value: 'round' },
+                        { text: 'ceil', value: 'ceil' },
+                        { text: 'floor', value: 'floor' }
+                    ]
+                },
             }
         };
     }
@@ -429,7 +528,15 @@ class Extension {
             DIVIDE: 'jwVector.divide',
 
             MULTIPLY_FACTOR: 'jwVector.multiplyFactor',
-            DIVIDE_FACTOR: 'jwVector.divideFactor'
+            DIVIDE_FACTOR: 'jwVector.divideFactor',
+            DOT: 'jwVector.dot',
+
+            GET_MAGNITUDE: 'jwVector.getMagnitude',
+            NORMALIZE: 'jwVector.normalize',
+            ABSOLUTE: 'jwVector.absolute',
+            ROUNDING_ROUND: 'jwVector.roundingRound',
+            ROUNDING_CEIL: 'jwVector.roundingFloor',
+            ROUNDING_FLOOR: 'jwVector.roundingCeil'
         };
 
         return {
@@ -540,6 +647,39 @@ class Extension {
                                 vector: this.descendInputOfBlock(block, 'X'),
                                 factor: this.descendInputOfBlock(block, 'Y').toType(InputType.NUMBER)
                             });
+                        case 'jwVector_dot':
+                            return new IntermediateInput(opcodes.DOT, InputType.CUSTOM_TYPE, {
+                                x: this.descendInputOfBlock(block, 'X'),
+                                y: this.descendInputOfBlock(block, 'Y')
+                            });
+
+                        case 'jwVector_magnitude':
+                            return new IntermediateInput(opcodes.GET_MAGNITUDE, InputType.CUSTOM_TYPE, {
+                                vector: this.descendInputOfBlock(block, 'VECTOR')
+                            });
+                        case 'jwVector_normalize':
+                            return new IntermediateInput(opcodes.NORMALIZE, InputType.CUSTOM_TYPE, {
+                                vector: this.descendInputOfBlock(block, 'VECTOR')
+                            });
+                        case 'jwVector_absolute':
+                            return new IntermediateInput(opcodes.ABSOLUTE, InputType.CUSTOM_TYPE, {
+                                vector: this.descendInputOfBlock(block, 'VECTOR')
+                            });
+                        case 'jwVector_round':
+                            switch (block.fields.ROUNDING.value) {
+                                case 'ceil':
+                                    return new IntermediateInput(opcodes.ROUNDING_CEIL, InputType.CUSTOM_TYPE, {
+                                        vector: this.descendInputOfBlock(block, 'VECTOR')
+                                    });
+                                case 'floor':
+                                    return new IntermediateInput(opcodes.ROUNDING_FLOOR, InputType.CUSTOM_TYPE, {
+                                        vector: this.descendInputOfBlock(block, 'VECTOR')
+                                    });
+                                default:
+                                    return new IntermediateInput(opcodes.ROUNDING_ROUND, InputType.CUSTOM_TYPE, {
+                                        vector: this.descendInputOfBlock(block, 'VECTOR')
+                                    });
+                            }
                     }
                 }
             },
@@ -571,6 +711,21 @@ class Extension {
                             return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).multiply(${this.descendInput(node.factor)})`;
                         case opcodes.DIVIDE_FACTOR:
                             return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).divide(${this.descendInput(node.factor)})`;
+                        case opcodes.DOT:
+                            return `vm.jwVector.Type.toVector(${this.descendInput(node.x)}).dot(vm.jwVector.Type.toVector(${this.descendInput(node.y)}))`;
+
+                        case opcodes.GET_MAGNITUDE:
+                            return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).magnitude`;
+                        case opcodes.NORMALIZE:
+                            return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).normalize()`;
+                        case opcodes.ABSOLUTE:
+                            return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).abs()`;
+                        case opcodes.ROUNDING_ROUND:
+                            return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).round()`;
+                        case opcodes.ROUNDING_CEIL:
+                            return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).ceil()`;
+                        case opcodes.ROUNDING_FLOOR:
+                            return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).floor()`;
                     }
                 }
             }
