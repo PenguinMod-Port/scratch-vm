@@ -345,7 +345,7 @@ class JSGeneratorStub {
             try {
                 input = jsFunc(oldNode, this.fakeThis, imports);
             } catch (err) {
-                console.log(err)
+                console.log(err);
             }
             return input.asSafe();
         }
@@ -373,7 +373,7 @@ class JSGeneratorStub {
             try {
                 input = jsFunc(oldNode, this.fakeThis, imports);
             } catch (err) {
-                console.log(error)
+                console.log(err);
             }
             return;
         }

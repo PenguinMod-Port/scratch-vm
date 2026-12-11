@@ -27,7 +27,7 @@ const blockIconURI = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53
  * The url of the synthesis server.
  * @type {string}
  */
-const SERVER_HOST = 'https://synthesis-service.scratch.mit.edu';
+const SERVER_HOST = 'https://trampoline.turbowarp.org/tts';
 
 /**
  * pm: The url of the extra synthesis server. Contains new voices.

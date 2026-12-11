@@ -18,7 +18,7 @@
     "i18n:push": "tx-push-src scratch-editor extensions translations/core/en.json",
     "lint": "eslint .",
     "prepublish": "in-publish && npm run build || not-in-publish",
-    "start": "webpack-dev-server",
+    "start": "webpack serve --config-name web",
     "test": "npm run lint && npm run test:node",
     "test:node": "node --test --test-force-exit --test-timeout=30000 test/unit/*.js test/integration/*.js",
     "test:unit": "node --test --test-force-exit --test-timeout=30000 test/unit/*.js",
@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@turbowarp/json": "^0.1.2",
-    "@turbowarp/jszip": "^3.11.0",
+    "@turbowarp/jszip": "^4.0.0",
     "@turbowarp/nanolog": "^0.2.0",
     "@vernier/godirect": "1.5.0",
     "arraybuffer-loader": "^1.0.6",
@@ -73,8 +73,8 @@
     "docdash": "1.2.0",
     "eslint": "8.55.0",
     "eslint-config-scratch": "9.0.3",
-    "expose-loader": "0.7.5",
-    "file-loader": "2.0.0",
+    "expose-loader": "^5.0.1",
+    "file-loader": "^6.2.0",
     "format-message-cli": "6.2.0",
     "in-publish": "2.0.1",
     "js-md5": "0.7.3",
@@ -84,7 +84,7 @@
     "pngjs": "3.3.3",
     "scratch-audio": "github:PenguinMod-Port/scratch-audio#develop",
     "scratch-blocks": "github:PenguinMod-Port/scratch-blocks#develop-builds",
-    "scratch-l10n": "3.16.20231222031921",
+    "scratch-l10n": "github:PenguinMod-Port/scratch-l10n#new",
     "scratch-render": "github:PenguinMod-Port/scratch-render#develop",
     "scratch-render-fonts": "github:PenguinMod-Port/scratch-render-fonts#master",
     "scratch-storage": "github:PenguinMod-Port/scratch-storage#develop",
@@ -92,9 +92,9 @@
     "stats.js": "0.17.0",
     "tiny-worker": "2.3.0",
     "uglifyjs-webpack-plugin": "1.2.7",
-    "webpack": "4.47.0",
-    "webpack-cli": "3.1.0",
-    "webpack-dev-server": "3.11.2"
+    "webpack": "^5.112.2",
+    "webpack-cli": "^6.0.1",
+    "webpack-dev-server": "^6.1.0"
   },
   "private": true
 }
