@@ -1971,6 +1971,10 @@ class ScriptTreeGenerator {
                 value
             });
         }
+        case 'sensing_setSpriteDraggable':
+            return new IntermediateStackBlock(StackOpcode.PM_SENSING_DRAGGABLE_SET, {
+                draggable: this.descendInputOfBlock(block, 'DRAGGABLE').toType(InputType.BOOLEAN)
+            });
 
         default: {
             // pm: old extension compiler support

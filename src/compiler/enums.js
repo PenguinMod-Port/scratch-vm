@@ -235,6 +235,7 @@ const StackOpcode = {
 
     SENSING_TIMER_RESET: 'timer.reset',
 
+    PM_SENSING_DRAGGABLE_SET: 'sensing.setDraggable',
     PM_SENSING_SET_OF: 'sensing.setOf',
     PM_SENSING_SET_OF_BACKDROP: 'sensing.setOf.backdrop',
     PM_SENSING_SET_OF_COSTUME: 'sensing.setOf.costume',

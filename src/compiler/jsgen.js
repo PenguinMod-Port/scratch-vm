@@ -1561,6 +1561,9 @@ class JSGenerator {
             break;
 
         // pm sensing
+        case StackOpcode.PM_SENSING_DRAGGABLE_SET:
+            this.source += `target.setDraggable(${this.descendInput(node.draggable)});\n`;
+            break;
         case StackOpcode.PM_SENSING_SET_OF:
             this.source += `runtime.ext_scratch3_sensing._setAttributeOf(${this.descendInput(node.object)}, ${this.descendInput(node.property)}, ${this.descendInput(node.value)});\n`;
             break;
