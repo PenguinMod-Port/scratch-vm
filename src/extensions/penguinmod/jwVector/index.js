@@ -121,7 +121,7 @@ class VectorType {
         const outputDimension = vectors.reduce((o, v) => Math.max(o, v.components.length), 0);
         const components = [];
         for (let i = 1; i <= outputDimension; i++) {
-            components.push(vectors.reduce((o, v) => o - v.getComponent(i), 0));
+            components.push(vectors.reduce((o, v, j) => j === 0 ? v.getComponent(i) : (o - v.getComponent(i)), 0));
         }
         return new VectorType(...components);
     }
