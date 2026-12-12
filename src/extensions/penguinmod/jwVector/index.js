@@ -26,7 +26,6 @@ function span(text) {
     el.style.display = 'hidden';
     el.style.whiteSpace = 'nowrap';
     el.style.width = '100%';
-    el.style.textAlign = 'center';
     return el;
 }
 
@@ -59,7 +58,20 @@ class VectorType {
     }
 
     toReporterContent() {
-        return span(`(${this.components.join(', ')})`);
+        if (this.components.length === 0) return span('<i style="opacity: 0.75;">&lt;Empty Vector&gt;</i>');
+
+        const components = this.toJSON();
+        const root = document.createElement('div');
+        root.style.display = 'flex';
+        root.style.flexDirection = 'column';
+        for (const component in components) {
+            root.appendChild(span(`<b style="opacity: 0.5">${component}:</b> ${components[component]}`));
+        }
+        return root;
+    }
+
+    jwArrayHandler() {
+        return `(${this.components.join(", ")})`;
     }
 
     get x() { return this.components[0] ?? 0; }
@@ -67,7 +79,7 @@ class VectorType {
     get z() { return this.components[2] ?? 0; }
     get w() { return this.components[3] ?? 0; }
     get magnitude() { return Math.hypot(...this.components); }
-    get angle() { return Math.atan2(this.components[0] ?? 0, this.components[1] ?? 0) * (180 / Math.PI); }
+    get angle() { return Math.atan2(this.x, this.y) * (180 / Math.PI); }
 
     toJSON() {
         return Object.fromEntries(Array.from(this.components).map((v, i) => [(["x", "y", "z", "w"])[i] ?? `d${i + 1}`, v]));
@@ -179,6 +191,15 @@ class VectorType {
     floor() {
         return new VectorType(...this.components.map(v => Math.floor(v)));
     }
+
+    rotate(angle) {
+        const cos = Math.cos(-angle / 180 * Math.PI);
+        const sin = Math.sin(-angle / 180 * Math.PI);
+        return new VectorType(
+            this.x * cos - this.y * sin,
+            this.x * sin + this.y * cos
+        );
+    }
 }
 
 const jwVector = {
@@ -200,8 +221,8 @@ class Extension {
         vm.jwVector = jwVector;
         vm.runtime.registerSerializer(
             "jwVector", 
-            v => v.components, 
-            v => new jwVector.Type(v.components)
+            v => Array.from(v.components), 
+            v => new jwVector.Type(...v)
         );
         vm.extensionManager.extendCompiler("jwVector", this.extendCompiler.bind(this));
     }
@@ -243,6 +264,29 @@ class Extension {
                         Z: {
                             type: ArgumentType.NUMBER,
                             defaultValue: 3
+                        }
+                    },
+                    ...jwVector.Block
+                },
+                {
+                    opcode: 'newVector4',
+                    text: 'x: [X] y: [Y] z: [Z] w: [W]',
+                    arguments: {
+                        X: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
+                        },
+                        Y: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 2
+                        },
+                        Z: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 3
+                        },
+                        W: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 4
                         }
                     },
                     ...jwVector.Block
@@ -492,6 +536,27 @@ class Extension {
                     },
                     ...jwVector.Block
                 },
+                "---",
+                {
+                    opcode: 'rotate',
+                    text: 'rotate [VECTOR] by [ANGLE]',
+                    arguments: {
+                        VECTOR: jwVector.Argument,
+                        ANGLE: {
+                            type: ArgumentType.ANGLE,
+                            defaultValue: 90
+                        }
+                    },
+                    ...jwVector.Block
+                },
+                {
+                    opcode: 'angle',
+                    text: 'angle of [VECTOR]',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        VECTOR: jwVector.Argument
+                    }
+                },
             ],
             menus: {
                 component: {
@@ -536,7 +601,10 @@ class Extension {
             ABSOLUTE: 'jwVector.absolute',
             ROUNDING_ROUND: 'jwVector.roundingRound',
             ROUNDING_CEIL: 'jwVector.roundingFloor',
-            ROUNDING_FLOOR: 'jwVector.roundingCeil'
+            ROUNDING_FLOOR: 'jwVector.roundingCeil',
+
+            ROTATE: 'jwVector.rotate',
+            GET_ANGLE: 'jwVector.getAngle'
         };
 
         return {
@@ -550,12 +618,6 @@ class Extension {
                                     this.descendInputOfBlock(block, 'Y').toType(InputType.NUMBER)
                                 ]
                             });
-                        case 'jwVector_newVectorFromMagnitude':
-                            return new IntermediateInput(opcodes.FROM_MAGNITUDE, InputType.CUSTOM_TYPE, {
-                                magnitude: this.descendInputOfBlock(block, 'X').toType(InputType.NUMBER),
-                                angle: this.descendInputOfBlock(block, 'Y').toType(InputType.NUMBER)
-                            });
-
                         case 'jwVector_newVector3':
                             return new IntermediateInput(opcodes.FROM_COMPONENTS, InputType.CUSTOM_TYPE, {
                                 components: [
@@ -563,6 +625,21 @@ class Extension {
                                     this.descendInputOfBlock(block, 'Y').toType(InputType.NUMBER),
                                     this.descendInputOfBlock(block, 'Z').toType(InputType.NUMBER)
                                 ]
+                            });
+                        case 'jwVector_newVector4':
+                            return new IntermediateInput(opcodes.FROM_COMPONENTS, InputType.CUSTOM_TYPE, {
+                                components: [
+                                    this.descendInputOfBlock(block, 'X').toType(InputType.NUMBER),
+                                    this.descendInputOfBlock(block, 'Y').toType(InputType.NUMBER),
+                                    this.descendInputOfBlock(block, 'Z').toType(InputType.NUMBER),
+                                    this.descendInputOfBlock(block, 'W').toType(InputType.NUMBER)
+                                ]
+                            });
+
+                        case 'jwVector_newVectorFromMagnitude':
+                            return new IntermediateInput(opcodes.FROM_MAGNITUDE, InputType.CUSTOM_TYPE, {
+                                magnitude: this.descendInputOfBlock(block, 'X').toType(InputType.NUMBER),
+                                angle: this.descendInputOfBlock(block, 'Y').toType(InputType.NUMBER)
                             });
                         
                         case 'jwVector_vectorX':
@@ -654,7 +731,7 @@ class Extension {
                             });
 
                         case 'jwVector_magnitude':
-                            return new IntermediateInput(opcodes.GET_MAGNITUDE, InputType.CUSTOM_TYPE, {
+                            return new IntermediateInput(opcodes.GET_MAGNITUDE, InputType.NUMBER, {
                                 vector: this.descendInputOfBlock(block, 'VECTOR')
                             });
                         case 'jwVector_normalize':
@@ -680,6 +757,15 @@ class Extension {
                                         vector: this.descendInputOfBlock(block, 'VECTOR')
                                     });
                             }
+                        case 'jwVector_rotate':
+                            return new IntermediateInput(opcodes.ROTATE, InputType.CUSTOM_TYPE, {
+                                vector: this.descendInputOfBlock(block, 'VECTOR'),
+                                angle: this.descendInputOfBlock(block, 'ANGLE').toType(InputType.NUMBER)
+                            });
+                        case 'jwVector_angle':
+                            return new IntermediateInput(opcodes.GET_ANGLE, InputType.NUMBER, {
+                                vector: this.descendInputOfBlock(block, 'VECTOR')
+                            });
                     }
                 }
             },
@@ -726,6 +812,11 @@ class Extension {
                             return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).ceil()`;
                         case opcodes.ROUNDING_FLOOR:
                             return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).floor()`;
+
+                        case opcodes.ROTATE:
+                            return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).rotate(${this.descendInput(node.angle)})`;
+                        case opcodes.GET_ANGLE:
+                            return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).angle`;
                     }
                 }
             }
