@@ -80,6 +80,7 @@ class VectorType {
     get w() { return this.components[3] ?? 0; }
     get magnitude() { return Math.hypot(...this.components); }
     get angle() { return Math.atan2(this.x, this.y) * (180 / Math.PI); }
+    get xy() { return [this.x, this.y]; }
 
     toJSON() {
         return Object.fromEntries(Array.from(this.components).map((v, i) => [(["x", "y", "z", "w"])[i] ?? `d${i + 1}`, v]));
@@ -557,6 +558,72 @@ class Extension {
                         VECTOR: jwVector.Argument
                     }
                 },
+                "---",
+                {
+                    opcode: 'stepsForward',
+                    text: '[STEPS] steps forward',
+                    arguments: {
+                        STEPS: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 10
+                        }
+                    },
+                    extensions: ["colours_motion"],
+                    filter: [TargetType.SPRITE],
+                    ...jwVector.Block
+                },
+                {
+                    opcode: 'setPos',
+                    text: 'set position to [VECTOR]',
+                    arguments: {
+                        VECTOR: jwVector.Argument
+                    },
+                    extensions: ["colours_motion"],
+                    filter: [TargetType.SPRITE]
+                },
+                {
+                    opcode: 'getPos',
+                    text: 'position',
+                    extensions: ["colours_motion"],
+                    filter: [TargetType.SPRITE],
+                    ...jwVector.Block
+                },
+                "---",
+                {
+                    opcode: 'setStretch',
+                    text: 'set stretch to [VECTOR]',
+                    arguments: {
+                        VECTOR: jwVector.Argument
+                    },
+                    extensions: ["colours_looks"],
+                    filter: [TargetType.SPRITE]
+                },
+                {
+                    opcode: 'getStretch',
+                    text: 'stretch',
+                    extensions: ["colours_looks"],
+                    filter: [TargetType.SPRITE],
+                    ...jwVector.Block
+                },
+                "---",
+                {
+                    opcode: 'touchingPoint',
+                    text: 'touching [OBJECT] point',
+                    arguments: {
+                        OBJECT: {
+                            fillInGlobal: 'sensing_distancetomenu'
+                        }
+                    },
+                    extensions: ["colours_sensing"],
+                    filter: [TargetType.SPRITE],
+                    ...jwVector.Block
+                },
+                {
+                    opcode: 'getMouse',
+                    text: 'mouse position',
+                    extensions: ["colours_sensing"],
+                    ...jwVector.Block
+                },
             ],
             menus: {
                 component: {
@@ -579,7 +646,7 @@ class Extension {
         };
     }
 
-    extendCompiler({IntermediateStackBlock, IntermediateInput, InputType, InputOpcode}) {
+    extendCompiler({IntermediateStackBlock, IntermediateInput, InputType}) {
         const opcodes = {
             FROM_COMPONENTS: 'jwVector.fromComponents',
             FROM_MAGNITUDE: 'jwVector.fromMagnitude',
@@ -604,7 +671,16 @@ class Extension {
             ROUNDING_FLOOR: 'jwVector.roundingCeil',
 
             ROTATE: 'jwVector.rotate',
-            GET_ANGLE: 'jwVector.getAngle'
+            GET_ANGLE: 'jwVector.getAngle',
+
+            MOTION_STEPS: 'jwVector.motionSteps',
+            MOTION_SET_POS: 'jwVector.motionSetPos',
+            MOTION_GET_POS: 'jwVector.motionGetPos',
+
+            LOOKS_SET_STRETCH: 'jwVector.looksSetStretch',
+            LOOKS_GET_STRETCH: 'jwVector.looksGetStretch',
+
+            SENSING_GET_MOUSE: 'jwVector.sensingGetMouse'
         };
 
         return {
@@ -766,6 +842,32 @@ class Extension {
                             return new IntermediateInput(opcodes.GET_ANGLE, InputType.NUMBER, {
                                 vector: this.descendInputOfBlock(block, 'VECTOR')
                             });
+
+                        case 'jwVector_stepsForward':
+                            return new IntermediateInput(opcodes.MOTION_STEPS, InputType.CUSTOM_TYPE, {
+                                steps: this.descendInputOfBlock(block, 'STEPS').toType(InputType.NUMBER)
+                            });
+                        case 'jwVector_getPos':
+                            return new IntermediateInput(opcodes.MOTION_GET_POS, InputType.CUSTOM_TYPE, {});
+                            
+                        case 'jwVector_getStretch':
+                            return new IntermediateInput(opcodes.LOOKS_GET_STRETCH, InputType.CUSTOM_TYPE, {});
+                            
+                        case 'jwVector_getMouse':
+                            return new IntermediateInput(opcodes.SENSING_GET_MOUSE, InputType.CUSTOM_TYPE, {});
+                    }
+                },
+                command(block) {
+                    switch (block.opcode) {
+                        case 'jwVector_setPos':
+                            return new IntermediateStackBlock(opcodes.MOTION_SET_POS, {
+                                vector: this.descendInputOfBlock(block, 'VECTOR')
+                            });
+
+                        case 'jwVector_setStretch':
+                            return new IntermediateStackBlock(opcodes.LOOKS_SET_STRETCH, {
+                                vector: this.descendInputOfBlock(block, 'VECTOR')
+                            });
                     }
                 }
             },
@@ -817,10 +919,42 @@ class Extension {
                             return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).rotate(${this.descendInput(node.angle)})`;
                         case opcodes.GET_ANGLE:
                             return `vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).angle`;
+
+                        case opcodes.MOTION_STEPS:
+                            return `vm.jwVector.Type.fromMagnitude(${this.descendInput(node.steps)}, target.direction)`;
+                        case opcodes.MOTION_GET_POS:
+                            return `(new vm.jwVector.Type(target.x, target.y))`;
+
+                        case opcodes.LOOKS_GET_STRETCH:
+                            return `(new vm.jwVector.Type(target.stretch[0], target.stretch[1]))`;
+
+                        case opcodes.SENSING_GET_MOUSE:
+                            return `(new vm.jwVector.Type(runtime.ioDevices.mouse.getScratchX(), runtime.ioDevices.mouse.getScratchY()))`;
+                    }
+                },
+                command(block) {
+                    const node = block.inputs;
+                    switch (block.opcode) {
+                        case opcodes.MOTION_SET_POS:
+                            this.source += `target.setXY(...vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).xy);\n`;
+                            return true;
+                            
+                        case opcodes.LOOKS_SET_STRETCH:
+                            this.source += `target.setStretch(...vm.jwVector.Type.toVector(${this.descendInput(node.vector)}).xy);\n`;
+                            return true;
                     }
                 }
             }
         };
+    }
+
+    // not bothered to make this compiled
+    touchingPoint({OBJECT}, util) {
+        OBJECT = Cast.toString(OBJECT);
+
+        const point = util.target.objectTouchingPoint(OBJECT);
+        if (point[0] === null) return new jwVector.Type();
+        return new jwVector.Type(point[0], point[1]);
     }
 }
 
