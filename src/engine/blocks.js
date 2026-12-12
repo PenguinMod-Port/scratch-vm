@@ -812,10 +812,8 @@ class Blocks {
                 };
 
                 // Update block value
-                if (
-                    this.runtime.core_variable_types.has(args.type_) ||
-                    this.runtime._extensionVariables.has(args.type_)
-                ) {
+                if (args.name === 'VARIABLE' || args.name === 'LIST' ||
+                    args.name === 'BROADCAST_OPTION') {
                     // Get variable name using the id in args.value.
                     const variable = this.runtime.getEditingTarget().lookupVariableById(args.value);
                     if (variable) {
