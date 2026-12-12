@@ -631,7 +631,8 @@ class Extension {
                     items: [
                         { text: 'x', value: 'x' },
                         { text: 'y', value: 'y' },
-                        { text: 'z', value: 'z' }
+                        { text: 'z', value: 'z' },
+                        { text: 'w', value: 'w' }
                     ]
                 },
                 roundingFunctions: {
