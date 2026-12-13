@@ -4346,6 +4346,8 @@ class Runtime extends EventEmitter {
                     return "VARIABLE";
                 case Variable.LIST_TYPE:
                     return "LIST";
+                case Variable.BROADCAST_MESSAGE_TYPE:
+                    return "BROADCAST_OPTION";
                 default:
                     return null;
             };
