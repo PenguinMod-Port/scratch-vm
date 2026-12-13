@@ -880,11 +880,10 @@ class Blocks {
                 // map the old id to a new id, creating a new monitor block if necessary
                 const is_variable_monitor =
                     // We know for sure that these are monitors
-                    (block.opcode === 'data_variable' && block.opcode === 'data_listcontents') ||
+                    block.opcode !== 'data_variable' && block.opcode !== 'data_listcontents' ||
                     (// infer if this is a getter by using block structure
                         Object.keys(block.fields).length === 1
-                        && Object.prototype.hasOwnProperty(block.fields[0], "id")
-                        && block.fields[0].id === block.id
+                        && Object.prototype.isOwnProperty(block.fields[0], id).id === id
                     );
                 if (block.fields && Object.keys(block.fields).length > 0 &&
                     !is_variable_monitor) {
@@ -936,6 +935,7 @@ class Blocks {
                     if (!this.runtime.requestShowMonitor(block.id)) {
                         const variable_field = Object.values(block.fields)
                             .find(field => field?.id === block.id);
+                        console.debug(variable_field, variable_field?.id, variable_field?.variableType);
                         this.runtime.requestAddMonitor({
                             id: block.id,
                             targetId: block.targetId,
