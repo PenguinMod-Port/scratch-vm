@@ -898,9 +898,12 @@ class VirtualMachine extends EventEmitter {
                     if (!target.extensionStorage[extension]) continue;
                     if (
                         `ext_${extension}` in this.runtime &&
-                        typeof this.runtime[`ext_${extension}`].deserialize === 'function'
+                        typeof this.runtime[`ext_${extension}`].deserializeForTarget === 'function'
                     ) {
-                        this.runtime[`ext_${extension}`].deserializeForTarget(target.extensionStorage[extension], target);
+                        this.runtime[`ext_${extension}`].deserializeForTarget(
+                            target.extensionStorage[extension],
+                            target
+                        );
                     }
                 }
 
@@ -938,7 +941,7 @@ class VirtualMachine extends EventEmitter {
             if (wholeProject) {
                 this.runtime.parseProjectOptions();
             }
-
+            
             // Update the VM user's knowledge of targets and blocks on the workspace.
             this.emitTargetsUpdate(false /* Don't emit project change */);
             this.emitWorkspaceUpdate();
@@ -1864,8 +1867,8 @@ class VirtualMachine extends EventEmitter {
 
         const xmlString = `<xml xmlns="http://www.w3.org/1999/xhtml">
                             <variables>
-                                ${globalVariables.map(v => v?.toXML?.() ?? '').join()}
-                                ${localVariables.map(v => v?.toXML?.(true) ?? '').join()}
+                                ${globalVariables.map(v => v.toXML()).join()}
+                                ${localVariables.map(v => v.toXML(true)).join()}
                             </variables>
                             ${workspaceComments.map(c => c.toXML()).join()}
                             ${this.editingTarget.blocks.toXML(this.editingTarget.comments)}
