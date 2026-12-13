@@ -539,7 +539,15 @@ const serializeVariables = function (variables, runtime) {
                 // only scalar vars have the potential to be cloud vars
                 if (v.isCloud) obj.variables[varId].push(true);
                 continue;
+            default:
+                if (typeof v.serialize !== "function") continue;
+                obj.customVars.push({
+                    type: v.type,
+                    id: v.id,
+                    args: v.serialize()
+                });
         }
+
     }
     return obj;
 };
@@ -590,6 +598,7 @@ const serializeTarget = function (target, extensions, runtime) {
     obj.variables = vars.variables;
     obj.lists = vars.lists;
     obj.broadcasts = vars.broadcasts;
+    obj.customVars = vars.customVars;
     [obj.blocks, targetExtensions] = serializeBlocks(target.blocks);
     obj.comments = serializeComments(target.comments);
 
