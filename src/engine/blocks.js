@@ -811,9 +811,12 @@ class Blocks {
                     };
                 };
 
+                const is_renaming_variable =
+                    this.runtime.core_variable_types.has(args.type_) ||
+                    this.runtime._extensionVariables.has(args.type_);
+
                 // Update block value
-                if (args.name === 'VARIABLE' || args.name === 'LIST' ||
-                    args.name === 'BROADCAST_OPTION') {
+                if (is_renaming_variable) {
                     // Get variable name using the id in args.value.
                     const variable = this.runtime.getEditingTarget().lookupVariableById(args.value);
                     if (variable) {
@@ -836,7 +839,18 @@ class Blocks {
                         this.runtime.requestBlocksUpdate();
                     }
 
-                    if (block.opcode !== 'data_variable' && block.opcode !== 'data_listcontents') {
+
+
+                    const is_variable_monitor =
+                    // We know for sure that these are monitors
+                    (block.opcode === 'data_variable' || block.opcode === 'data_listcontents') ||
+                    (// infer if this is a getter by using block structure
+                        Object.keys(block.fields).length === 1
+                        && !!Object.values(block.fields)[0].id
+                        && Object.values(block.fields)[0].id === block.id
+                    );
+
+                    if (!is_variable_monitor) {
                         // This block has an argument which needs to get separated out into
                         // multiple monitor blocks with ids based on the selected argument
                         const newId = getMonitorIdForBlockWithArgs(block.id, block.fields);
@@ -880,15 +894,15 @@ class Blocks {
                 // map the old id to a new id, creating a new monitor block if necessary
                 const is_variable_monitor =
                     // We know for sure that these are monitors
-                    (block.opcode === 'data_variable' && block.opcode === 'data_listcontents') ||
+                    (block.opcode === 'data_variable' || block.opcode === 'data_listcontents') ||
                     (// infer if this is a getter by using block structure
                         Object.keys(block.fields).length === 1
-                        && Object.prototype.hasOwnProperty(block.fields[0], "id")
-                        && block.fields[0].id === block.id
+                        && !!Object.values(block.fields)[0].id
+                        && Object.values(block.fields)[0].id === block.id
                     );
+
                 if (block.fields && Object.keys(block.fields).length > 0 &&
                     !is_variable_monitor) {
-
                     // This block has an argument which needs to get separated out into
                     // multiple monitor blocks with ids based on the selected argument
                     const newId = getMonitorIdForBlockWithArgs(block.id, block.fields);

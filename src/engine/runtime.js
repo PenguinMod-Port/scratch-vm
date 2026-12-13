@@ -4342,9 +4342,9 @@ class Runtime extends EventEmitter {
     inferVariableFieldName(variable) {
         if (core_variable_types.has(variable.type)) {
             switch (variable.type) {
-                case Variable.SCALAR:
+                case Variable.SCALAR_TYPE:
                     return "VARIABLE";
-                case Variable.LIST:
+                case Variable.LIST_TYPE:
                     return "LIST";
                 default:
                     return null;
