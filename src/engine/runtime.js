@@ -4014,6 +4014,33 @@ class Runtime extends EventEmitter {
         this._extensionVariables.delete(type);
     }
 
+
+    /**
+     * Gets the field name of a extension variable.
+     * @param {Variable} variable
+     */
+    inferVariableFieldName(variable) {
+        switch (variable.variableType) {
+            case Variable.LIST_TYPE:
+                return "LIST";
+            case Variable.SCALAR_TYPE:
+                return "VARIABLE";
+            case Variable.BROADCAST_MESSAGE_TYPE:
+                return "BROADCAST_OPTION";
+            default:
+                break;
+        }
+        // See if the extension publicizes this.
+        //if (typeof variable.constructor.field === "string") return variable.constructor.field;
+        if (typeof variable.field === "string") return variable.field;
+
+        const getter = this.monitorBlocks.getBlock(variable.id);
+        if (!getter) return null;
+        const field = Object.values(getter.fields).find(field => field?.id === variable.id);
+        if (!field) return null;
+        return field?.name;
+    }
+
     /**
      * Tell the runtime to request a redraw.
      * Use after a clone/sprite has completed some visible operation on the stage.

@@ -812,10 +812,10 @@ class Blocks {
                     };
                 };
 
-                var is_renaming_variable = // default variables
+                var is_renaming_variable =
                     args.name === 'VARIABLE' || args.name === 'LIST' ||
                     args.name === 'BROADCAST_OPTION'
-                    || !!args.type_; // infer from the context that type_ is only used by a variable field.
+                    || !!args.type_;
 
                 // Update block value
                 if (is_renaming_variable) {
