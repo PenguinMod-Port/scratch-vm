@@ -3994,7 +3994,7 @@ class Runtime extends EventEmitter {
                 break;
         }
         if (!this._extensionVariables.has(type)) return;
-        return new this._extensionVariables.get(type)(this, ...args);
+        return new (this._extensionVariables.get(type))(this, ...args);
     }
 
     /**
