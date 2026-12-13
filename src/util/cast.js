@@ -1,4 +1,5 @@
 const Color = require('../util/color');
+const pmSymbols = require('../util/symbol');
 
 /**
  * @fileoverview
@@ -45,6 +46,9 @@ class Cast {
      * @return {number} The Scratch-casted number value.
      */
     static toNumber (value) {
+        if (typeof value[pmSymbols.toNumber] === "function") {
+            value = value[pmSymbols.toNumber]();
+        }
         // If value is already a number we don't need to coerce it with
         // Number().
         if (typeof value === 'number') {
@@ -72,6 +76,9 @@ class Cast {
      * @return {boolean} The Scratch-casted boolean value.
      */
     static toBoolean (value) {
+        if (typeof value[pmSymbols.toBoolean] === "function") {
+            value = value[pmSymbols.toBoolean]();
+        }
         // Already a boolean?
         if (typeof value === 'boolean') {
             return value;
@@ -96,6 +103,9 @@ class Cast {
      * @return {string} The Scratch-casted string value.
      */
     static toString (value) {
+        if (typeof value[pmSymbols.toString] === "function") {
+            value = value[pmSymbols.toString]();
+        }
         if (value === null) return "";
         return String(value);
     }
@@ -106,6 +116,9 @@ class Cast {
      * @return {Array.<number>} [r,g,b,?a], values between 0-255.
      */
     static toRgbColorList (value) {
+        if (typeof value[pmSymbols.toRgbColorList] === "function") {
+            value = value[pmSymbols.toRgbColorList]();
+        }
         const color = Cast.toRgbColorObject(value);
         return [color.r, color.g, color.b, color.a];
     }
@@ -116,6 +129,9 @@ class Cast {
      * @return {RGBAOject} [r,g,b,?a], values between 0-255.
      */
     static toRgbColorObject (value) {
+        if (typeof value[pmSymbols.toRgbColorObject] === "function") {
+            value = value[pmSymbols.toRgbColorObject]();
+        }
         let color;
         if (typeof value === 'object') value += ''; // custom type convert pls pls
         if (typeof value === 'string' && value.substring(0, 1) === '#') {
