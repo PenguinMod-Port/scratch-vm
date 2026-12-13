@@ -577,6 +577,11 @@ class Runtime extends EventEmitter {
         this._extensionAudioObjects = new Map();
 
         /**
+         * @type {Map<string, Variable>}
+         */
+        this._extensionVariables = new Map();
+
+        /**
          * Responsible for managing custom fonts.
          */
         this.fontManager = new FontManager(this);
@@ -591,7 +596,7 @@ class Runtime extends EventEmitter {
          * Manages extension tabs.
          */
         this.tabManager = new TabManager(this);
-      
+
         /**
          * Total number of blocks in project.
          * @type {Number}
@@ -1187,7 +1192,7 @@ class Runtime extends EventEmitter {
         OldCompiler.IRGeneratorStub.setExtensionIr(extensionId, information.ir);
         OldCompiler.JSGeneratorStub.setExtensionJs(extensionId, information.js);
     }
-    
+
     /**
      * Allows AudioContexts and GainNodes from an extension to respect addons and runtime pausing by default.
      * If audioContext is not supplied, recording addon + pause button will not work with the extension this way.
@@ -2189,7 +2194,7 @@ class Runtime extends EventEmitter {
                         fieldName = placeholder;
                     }
                 }
-                
+
             } else {
                 valueName = placeholder;
                 shadowType = (argTypeInfo.shadow && argTypeInfo.shadow.type) || null;
@@ -3108,7 +3113,7 @@ class Runtime extends EventEmitter {
         // pm: RUNTIME_STEP_START runs before BEFORE_EXECUTE
         // this runs before any processing of this new step
         this.emit(Runtime.RUNTIME_STEP_START);
-      
+
         if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.RUNTIME;
 
         if (this.interpolationEnabled) {
@@ -3201,7 +3206,7 @@ class Runtime extends EventEmitter {
         }
 
         if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.IDLE;
-      
+
         // pm: RUNTIME_STEP_END runs after AFTER_EXECUTE
         this.emit(Runtime.RUNTIME_STEP_END);
     }
@@ -3979,6 +3984,41 @@ class Runtime extends EventEmitter {
     }
 
     /**
+     * @param {string} type
+     * @param {*} args
+     * @returns {Variable|{type: string, value: any[], mustRecreate: boolean}}
+     */
+    newVariableInstance(type, ...args) {
+        switch (type) {
+            case Variable.LIST_TYPE:
+            case Variable.SCALAR_TYPE:
+            case Variable.BROADCAST_MESSAGE_TYPE:
+                return Variable.create(...args);
+            default:
+                break;
+        }
+        if (!this._extensionVariables.has(type)) return;
+        return new this._extensionVariables.get(type)(...args);
+    }
+
+    /**
+     * Registers a new extension variable.
+     * @param {string} type
+     * @param {Variable} var_class
+     */
+    registerVariable(type, var_class) {
+        this._extensionVariables.set(type, var_class);
+    }
+
+    /**
+     * Unregisters a new extension variable.
+     * @param {string} type
+     */
+    unregisterVariable(type) {
+        this._extensionVariables.delete(type);
+    }
+
+    /**
      * Tell the runtime to request a redraw.
      * Use after a clone/sprite has completed some visible operation on the stage.
      */
@@ -4151,7 +4191,7 @@ class Runtime extends EventEmitter {
     }
 
     /* deprecated camera stuff */
-    
+
     /**
      * gets a screen, if no screen can be found it will create one
      * @param {string} screen the screen to get
@@ -4222,7 +4262,7 @@ class Runtime extends EventEmitter {
 
         if (this.compilerOptions.strictEquality) {
             if (a === null || b === null) return false;
-            
+
             let aC = this.isCustomType(a);
             let bC = this.isCustomType(b);
             if (aC !== bC) return false;
