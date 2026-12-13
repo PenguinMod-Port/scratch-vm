@@ -898,9 +898,12 @@ class VirtualMachine extends EventEmitter {
                     if (!target.extensionStorage[extension]) continue;
                     if (
                         `ext_${extension}` in this.runtime &&
-                        typeof this.runtime[`ext_${extension}`].deserialize === 'function'
+                        typeof this.runtime[`ext_${extension}`].deserializeForTarget === 'function'
                     ) {
-                        this.runtime[`ext_${extension}`].deserializeForTarget(target.extensionStorage[extension], target);
+                        this.runtime[`ext_${extension}`].deserializeForTarget(
+                            target.extensionStorage[extension],
+                            target
+                        );
                     }
                 }
 
