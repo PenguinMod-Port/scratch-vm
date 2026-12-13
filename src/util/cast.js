@@ -1,5 +1,5 @@
 const Color = require('../util/color');
-const pmSymbols = require('../util/symbol');
+const pmSymbol = require('../util/symbol');
 
 /**
  * @fileoverview
@@ -46,8 +46,8 @@ class Cast {
      * @return {number} The Scratch-casted number value.
      */
     static toNumber (value) {
-        if (typeof value[pmSymbols.toNumber] === "function") {
-            value = value[pmSymbols.toNumber]();
+        if (typeof value[pmSymbol.toNumber] === "function") {
+            value = value[pmSymbol.toNumber]();
         }
         // If value is already a number we don't need to coerce it with
         // Number().
@@ -76,8 +76,8 @@ class Cast {
      * @return {boolean} The Scratch-casted boolean value.
      */
     static toBoolean (value) {
-        if (typeof value[pmSymbols.toBoolean] === "function") {
-            value = value[pmSymbols.toBoolean]();
+        if (typeof value[pmSymbol.toBoolean] === "function") {
+            value = value[pmSymbol.toBoolean]();
         }
         // Already a boolean?
         if (typeof value === 'boolean') {
@@ -103,8 +103,8 @@ class Cast {
      * @return {string} The Scratch-casted string value.
      */
     static toString (value) {
-        if (typeof value[pmSymbols.toString] === "function") {
-            value = value[pmSymbols.toString]();
+        if (typeof value[pmSymbol.toString] === "function") {
+            value = value[pmSymbol.toString]();
         }
         if (value === null) return "";
         return String(value);
@@ -116,8 +116,8 @@ class Cast {
      * @return {Array.<number>} [r,g,b,?a], values between 0-255.
      */
     static toRgbColorList (value) {
-        if (typeof value[pmSymbols.toRgbColorList] === "function") {
-            value = value[pmSymbols.toRgbColorList]();
+        if (typeof value[pmSymbol.toRgbColorList] === "function") {
+            value = value[pmSymbol.toRgbColorList]();
         }
         const color = Cast.toRgbColorObject(value);
         return [color.r, color.g, color.b, color.a];
@@ -129,8 +129,8 @@ class Cast {
      * @return {RGBAOject} [r,g,b,?a], values between 0-255.
      */
     static toRgbColorObject (value) {
-        if (typeof value[pmSymbols.toRgbColorObject] === "function") {
-            value = value[pmSymbols.toRgbColorObject]();
+        if (typeof value[pmSymbol.toRgbColorObject] === "function") {
+            value = value[pmSymbol.toRgbColorObject]();
         }
         let color;
         if (typeof value === 'object') value += ''; // custom type convert pls pls
