@@ -183,6 +183,9 @@ const serializeFields = function (fields) {
         if (Object.prototype.hasOwnProperty.call(fields[fieldName], 'id')) {
             obj[fieldName].push(fields[fieldName].id);
         }
+        if (Object.prototype.hasOwnProperty.call(fields[fieldName], 'variableType')) {
+            obj[fieldName].push(fields[fieldName].variableType);
+        }
     }
     return obj;
 };
@@ -1024,6 +1027,7 @@ const deserializeInputs = function (inputs, parentId, blocks) {
     // Explicitly not using Object.create(null) here
     // because we call prototype functions later in the vm
     const obj = {};
+
     for (const inputName in inputs) {
         if (!hasOwnProperty.call(inputs, inputName)) continue;
         const inputDescArr = inputs[inputName];
@@ -1077,6 +1081,8 @@ const deserializeFields = function (fields) {
             obj[fieldName].variableType = Variable.SCALAR_TYPE;
         } else if (fieldName === 'LIST') {
             obj[fieldName].variableType = Variable.LIST_TYPE;
+        } else if (fieldDescArr.length > 2) {
+            obj[fieldName].variableType = fieldDescArr[2];
         }
     }
     return obj;
