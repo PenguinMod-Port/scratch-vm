@@ -2836,6 +2836,16 @@ class Runtime extends EventEmitter {
      * @param {Target} target target to add
      */
     addTarget (target) {
+        for (const id in target.variables) {
+            const variable = target.variables[id];
+            if (!variable.mustRecreate) continue;
+            const recreated = this.newVariableInstance(variable.type, ...variable.args)
+            if (!recreated.mustRecreate) {
+                target.variables[id] = recreated;
+                continue;
+            }
+            target.deleteVariable(id)
+        }
         this.targets.push(target);
         this.executableTargets.push(target);
         if (target.isStage && !this._stageTarget) {
@@ -3993,7 +4003,7 @@ class Runtime extends EventEmitter {
             default:
                 break;
         }
-        if (!this._extensionVariables.has(type)) return;
+        if (!this._extensionVariables.has(type)) return { type, args, mustRecreate: true };
         return new (this._extensionVariables.get(type))(this, ...args);
     }
 

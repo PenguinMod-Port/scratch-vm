@@ -544,7 +544,7 @@ const serializeVariables = function (variables, runtime) {
                 obj.customVars.push({
                     type: v.type,
                     id: v.id,
-                    args: v.serialize()
+                    info: v.serialize()
                 });
         }
 
@@ -1371,6 +1371,16 @@ const parseScratchObject = function (object, runtime, pmVersion, extensions, zip
             target.variables[newBroadcast.id] = newBroadcast;
         }
     }
+    if (Object.prototype.hasOwnProperty.call(object, 'customVars')) {
+        for (const variable of object.customVars) {
+            if (Array.isArray(variable)) {
+                target.variables[variable[1]] = runtime.newVariableInstance(...variable);
+                continue;
+            }
+            target.variables[variable.id] = runtime.newVariableInstance(variable.type, ...variable.info);
+        }
+    }
+
     if (Object.prototype.hasOwnProperty.call(object, 'comments')) {
         for (const commentId in object.comments) {
             const comment = object.comments[commentId];
