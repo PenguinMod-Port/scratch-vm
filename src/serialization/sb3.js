@@ -715,7 +715,10 @@ const serializeMonitors = function (monitors, runtime, extensions) {
                 height: monitorData.height,
                 x: monitorData.x - xOffset,
                 y: monitorData.y - yOffset,
-                visible: monitorData.visible
+                visible: monitorData.visible,
+
+                variableType: monitorData.variableType,
+                variableId: monitorData.variableId
             };
             if (monitorData.mode !== 'list') {
                 serializedMonitor.sliderMin = monitorData.sliderMin;
@@ -1519,11 +1522,13 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
         fields[paramKey] = field;
     }
 
+    var is_variable_monitor = !!monitorData.variableId;
+
     // Variables, lists, and non-sprite-specific monitors, including any extension
     // monitors should already have the correct monitor ID serialized in the monitorData,
     // find the correct id for all other monitors.
     if (monitorData.opcode !== 'data_variable' && monitorData.opcode !== 'data_listcontents' &&
-        monitorBlockInfo && monitorBlockInfo.isSpriteSpecific) {
+        !is_variable_monitor && monitorBlockInfo && monitorBlockInfo.isSpriteSpecific) {
         monitorData.id = monitorBlockInfo.getId(
             monitorData.targetId, fields);
     } else {
@@ -1573,6 +1578,10 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
             const field = monitorBlock.fields.LIST;
             field.id = monitorData.id;
             field.variableType = Variable.LIST_TYPE;
+        } else if (is_variable_monitor) {
+            const field = Object.values(fields)[0];
+            field.id = monitorData.variableId;
+            field.variableType = monitorData.variableType;
         }
 
         runtime.monitorBlocks.createBlock(monitorBlock);
