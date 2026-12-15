@@ -4041,7 +4041,7 @@ class Runtime extends EventEmitter {
                 break;
         }
         // See if the extension publicizes this.
-        //if (typeof variable.constructor.field === "string") return variable.constructor.field;
+        if (typeof variable.constructor.field === "string") return variable.constructor.field;
         if (typeof variable.field === "string") return variable.field;
 
         const getter = this.monitorBlocks.getBlock(variable.id);
