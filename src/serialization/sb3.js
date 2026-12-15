@@ -1524,6 +1524,16 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
 
     var is_variable_monitor = !!monitorData.variableId;
 
+
+    const has_variable_monitor_issue = is_variable_monitor
+        && monitorData.variableId !== monitorData.id;
+
+    // Resolve a bug seen in pre-port PenguinMod regarding the variables
+    // API.
+    if (has_variable_monitor_issue) {
+        monitorData.id = monitorData.variableId;
+    }
+
     // Variables, lists, and non-sprite-specific monitors, including any extension
     // monitors should already have the correct monitor ID serialized in the monitorData,
     // find the correct id for all other monitors.
