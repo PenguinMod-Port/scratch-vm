@@ -376,6 +376,18 @@ class ExtensionManager {
         return Promise.all(allPromises);
     }
 
+    /**
+     * Used to be used with an older API, but there's not really a reason to reimplement it,
+     * since it's just refreshBlocks with a small condition.
+     *
+     * Could be useful in a few circumstances, but not for right now.
+     *
+     * @deprecated
+     */
+    refreshDynamicCategorys(optExtensionId) {
+        return this.refreshBlocks(optExtensionId);
+    }
+
     allocateWorker () {
         const id = this.nextExtensionWorker++;
         const workerInfo = this.pendingExtensions.shift();
