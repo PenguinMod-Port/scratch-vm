@@ -77,6 +77,9 @@ const defaultBuiltinExtensions = {
     SPjavascriptV2: () => require('../extensions/penguinmod/SPjavascriptV2'),
     SPspeechBubbles: () => require('../extensions/penguinmod/SPspeechBubbles'),
 
+    // joke extensions
+    jwKylomask: () => require('../extensions/penguinmod/jwKylomask'),
+
     // old ass deprecated extensions
     jwUnite: () => require('../extensions/penguinmod/jwUnite'),
     pmCamera: () => require('../extensions/penguinmod/pmCamera'),
