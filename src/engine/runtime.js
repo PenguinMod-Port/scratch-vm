@@ -591,7 +591,7 @@ class Runtime extends EventEmitter {
          * Manages extension tabs.
          */
         this.tabManager = new TabManager(this);
-      
+
         /**
          * Total number of blocks in project.
          * @type {Number}
@@ -1187,7 +1187,7 @@ class Runtime extends EventEmitter {
         OldCompiler.IRGeneratorStub.setExtensionIr(extensionId, information.ir);
         OldCompiler.JSGeneratorStub.setExtensionJs(extensionId, information.js);
     }
-    
+
     /**
      * Allows AudioContexts and GainNodes from an extension to respect addons and runtime pausing by default.
      * If audioContext is not supplied, recording addon + pause button will not work with the extension this way.
@@ -1251,6 +1251,12 @@ class Runtime extends EventEmitter {
             blockIconURI: extensionInfo.blockIconURI,
             menuIconURI: extensionInfo.menuIconURI
         };
+
+        if (extensionInfo.orderBlocks || extensionInfo.isDynamic) {
+            log.warn("Order blocks and the dynamic categories APIs are deprecated, and not recommended to be used.");
+            categoryInfo.orderBlocks = extensionInfo.orderBlocks;
+            extensionInfo.isDynamic = !!extensionInfo.isDynamic;
+        }
 
         if (extensionInfo.color) {
             categoryInfo.color = extensionInfo.color;
@@ -2189,7 +2195,7 @@ class Runtime extends EventEmitter {
                         fieldName = placeholder;
                     }
                 }
-                
+
             } else {
                 valueName = placeholder;
                 shadowType = (argTypeInfo.shadow && argTypeInfo.shadow.type) || null;
@@ -2252,13 +2258,15 @@ class Runtime extends EventEmitter {
                 statusButtonXML = 'showStatusButton="true"';
             }
 
+            const orderBlocks = categoryInfo.orderBlocks ?? ((blocks) => blocks);
+
             let xml = `<category name="${xmlEscape(name)}"`;
             xml += ` id="${xmlEscape(categoryInfo.id)}"`;
             xml += ` ${statusButtonXML}`;
             xml += ` ${colorXML}`;
             xml += ` ${textColorXML}`;
             xml += ` ${menuIconXML}>`;
-            xml += paletteBlocks.map(block => block.xml).join('');
+            xml += orderBlocks(paletteBlocks.map(block => block.xml)).join('');
             xml += '</category>';
 
             return {
@@ -3108,7 +3116,7 @@ class Runtime extends EventEmitter {
         // pm: RUNTIME_STEP_START runs before BEFORE_EXECUTE
         // this runs before any processing of this new step
         this.emit(Runtime.RUNTIME_STEP_START);
-      
+
         if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.RUNTIME;
 
         if (this.interpolationEnabled) {
@@ -3201,7 +3209,7 @@ class Runtime extends EventEmitter {
         }
 
         if (this.sampler.enableBasic) this.sampler.pc[0] = Sampler.IDLE;
-      
+
         // pm: RUNTIME_STEP_END runs after AFTER_EXECUTE
         this.emit(Runtime.RUNTIME_STEP_END);
     }
@@ -4151,7 +4159,7 @@ class Runtime extends EventEmitter {
     }
 
     /* deprecated camera stuff */
-    
+
     /**
      * gets a screen, if no screen can be found it will create one
      * @param {string} screen the screen to get
@@ -4222,7 +4230,7 @@ class Runtime extends EventEmitter {
 
         if (this.compilerOptions.strictEquality) {
             if (a === null || b === null) return false;
-            
+
             let aC = this.isCustomType(a);
             let bC = this.isCustomType(b);
             if (aC !== bC) return false;
