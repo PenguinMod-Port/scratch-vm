@@ -183,6 +183,9 @@ const serializeFields = function (fields) {
         if (Object.prototype.hasOwnProperty.call(fields[fieldName], 'id')) {
             obj[fieldName].push(fields[fieldName].id);
         }
+        if (Object.prototype.hasOwnProperty.call(fields[fieldName], 'variableType')) {
+            obj[fieldName].push(fields[fieldName].variableType);
+        }
     }
     return obj;
 };
@@ -523,21 +526,31 @@ const serializeVariables = function (variables, runtime) {
     obj.variables = Object.create(null);
     obj.lists = Object.create(null);
     obj.broadcasts = Object.create(null);
+    obj.customVars = new Array();
     for (const varId in variables) {
         const v = variables[varId];
-        if (v.type === Variable.BROADCAST_MESSAGE_TYPE) {
-            obj.broadcasts[varId] = v.value; // name and value is the same for broadcast msgs
-            continue;
-        }
-        if (v.type === Variable.LIST_TYPE) {
-            obj.lists[varId] = [v.name, v.value.map(w => serializeVariableValue(w, runtime))];
-            continue;
+        switch (v.type) {
+            case Variable.BROADCAST_MESSAGE_TYPE:
+                obj.broadcasts[varId] = v.value; // name and value is the same for broadcast msgs
+                continue;
+            case Variable.LIST_TYPE:
+                obj.lists[varId] = [v.name, v.value.map(w => serializeVariableValue(w, runtime))];
+                continue;
+            case Variable.SCALAR_TYPE:
+                // otherwise should be a scalar type
+                obj.variables[varId] = [v.name, serializeVariableValue(v.value, runtime)];
+                // only scalar vars have the potential to be cloud vars
+                if (v.isCloud) obj.variables[varId].push(true);
+                continue;
+            default:
+                if (typeof v.serialize !== "function") continue;
+                obj.customVars.push({
+                    type: v.type,
+                    id: v.id,
+                    info: v.serialize()
+                });
         }
 
-        // otherwise should be a scalar type
-        obj.variables[varId] = [v.name, serializeVariableValue(v.value, runtime)];
-        // only scalar vars have the potential to be cloud vars
-        if (v.isCloud) obj.variables[varId].push(true);
     }
     return obj;
 };
@@ -588,6 +601,7 @@ const serializeTarget = function (target, extensions, runtime) {
     obj.variables = vars.variables;
     obj.lists = vars.lists;
     obj.broadcasts = vars.broadcasts;
+    obj.customVars = vars.customVars;
     [obj.blocks, targetExtensions] = serializeBlocks(target.blocks);
     obj.comments = serializeComments(target.comments);
 
@@ -701,7 +715,10 @@ const serializeMonitors = function (monitors, runtime, extensions) {
                 height: monitorData.height,
                 x: monitorData.x - xOffset,
                 y: monitorData.y - yOffset,
-                visible: monitorData.visible
+                visible: monitorData.visible,
+
+                variableType: monitorData.variableType,
+                variableId: monitorData.variableId
             };
             if (monitorData.mode !== 'list') {
                 serializedMonitor.sliderMin = monitorData.sliderMin;
@@ -1013,6 +1030,7 @@ const deserializeInputs = function (inputs, parentId, blocks) {
     // Explicitly not using Object.create(null) here
     // because we call prototype functions later in the vm
     const obj = {};
+
     for (const inputName in inputs) {
         if (!hasOwnProperty.call(inputs, inputName)) continue;
         const inputDescArr = inputs[inputName];
@@ -1066,6 +1084,8 @@ const deserializeFields = function (fields) {
             obj[fieldName].variableType = Variable.SCALAR_TYPE;
         } else if (fieldName === 'LIST') {
             obj[fieldName].variableType = Variable.LIST_TYPE;
+        } else if (fieldDescArr.length > 2) {
+            obj[fieldName].variableType = fieldDescArr[2];
         }
     }
     return obj;
@@ -1274,7 +1294,7 @@ const parseScratchObject = function (object, runtime, pmVersion, extensions, zip
             if (!Object.prototype.hasOwnProperty.call(object.blocks, blockId)) continue;
             const blockJSON = object.blocks[blockId];
             blocks.createBlock(blockJSON);
-    
+
             if (
                 blockJSON.opcode === 'procedures_prototype' &&
                 blockJSON.mutation.global === 'true'
@@ -1360,6 +1380,16 @@ const parseScratchObject = function (object, runtime, pmVersion, extensions, zip
             target.variables[newBroadcast.id] = newBroadcast;
         }
     }
+    if (Object.prototype.hasOwnProperty.call(object, 'customVars')) {
+        for (const variable of object.customVars) {
+            if (Array.isArray(variable)) {
+                target.variables[variable[1]] = runtime.newVariableInstance(...variable);
+                continue;
+            }
+            target.variables[variable.id] = runtime.newVariableInstance(variable.type, ...variable.info);
+        }
+    }
+
     if (Object.prototype.hasOwnProperty.call(object, 'comments')) {
         for (const commentId in object.comments) {
             const comment = object.comments[commentId];
@@ -1492,11 +1522,23 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
         fields[paramKey] = field;
     }
 
+    var is_variable_monitor = !!monitorData.variableId;
+
+
+    const has_variable_monitor_issue = is_variable_monitor
+        && monitorData.variableId !== monitorData.id;
+
+    // Resolve a bug seen in pre-port PenguinMod regarding the variables
+    // API.
+    if (has_variable_monitor_issue) {
+        monitorData.id = monitorData.variableId;
+    }
+
     // Variables, lists, and non-sprite-specific monitors, including any extension
     // monitors should already have the correct monitor ID serialized in the monitorData,
     // find the correct id for all other monitors.
     if (monitorData.opcode !== 'data_variable' && monitorData.opcode !== 'data_listcontents' &&
-        monitorBlockInfo && monitorBlockInfo.isSpriteSpecific) {
+        !is_variable_monitor && monitorBlockInfo && monitorBlockInfo.isSpriteSpecific) {
         monitorData.id = monitorBlockInfo.getId(
             monitorData.targetId, fields);
     } else {
@@ -1546,6 +1588,10 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
             const field = monitorBlock.fields.LIST;
             field.id = monitorData.id;
             field.variableType = Variable.LIST_TYPE;
+        } else if (is_variable_monitor) {
+            const field = Object.values(fields)[0];
+            field.id = monitorData.variableId;
+            field.variableType = monitorData.variableType;
         }
 
         runtime.monitorBlocks.createBlock(monitorBlock);
@@ -1636,7 +1682,7 @@ const deserializeConfig = function (config, runtime) {
         disableDirectionClamping: !!config.disableOffscreenRendering,
         disableOffscreenRendering: !!config.disableOffscreenRendering,
     });
-    
+
     runtime.setStageSize(config.stageSize?.width, config.stageSize?.height);
 
     if (runtime.vm && config.categoryOrdering) {
@@ -1702,7 +1748,7 @@ const deserialize = async function (json, runtime, zip, isSingleSprite) {
     if (!isSingleSprite) {
         runtime._globalProcedureSourceMap = {};
     }
-  
+
     let layerOrder;
 
     return fontPromise.then(() => targetObjects.map(target => parseScratchAssets(target, runtime, zip)))
