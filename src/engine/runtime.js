@@ -579,7 +579,18 @@ class Runtime extends EventEmitter {
         /**
          * @type {Map<string, Variable>}
          */
-        this._extensionVariables = new Map();
+        this.extensionVariables = new Map();
+
+        /**
+         * @type {Proxy}
+         * @deprecated
+         */
+        this._extensionVariables = new Proxy({},
+            {
+                get: (_, prop) => this.extensionVariables.get(prop),
+                set: (_, prop, value) => { this.extensionVariables.set(prop, value) },
+            }
+        );
 
         /**
          * Responsible for managing custom fonts.
@@ -4003,8 +4014,8 @@ class Runtime extends EventEmitter {
             default:
                 break;
         }
-        if (!this._extensionVariables.has(type)) return { type, args, mustRecreate: true };
-        return new (this._extensionVariables.get(type))(this, ...args);
+        if (!this.extensionVariables.has(type)) return { type, args, mustRecreate: true };
+        return new (this.extensionVariables.get(type))(this, ...args);
     }
 
     /**
@@ -4013,7 +4024,7 @@ class Runtime extends EventEmitter {
      * @param {Variable} var_class
      */
     registerVariable(type, var_class) {
-        this._extensionVariables.set(type, var_class);
+        this.extensionVariables.set(type, var_class);
     }
 
     /**
@@ -4021,7 +4032,7 @@ class Runtime extends EventEmitter {
      * @param {string} type
      */
     unregisterVariable(type) {
-        this._extensionVariables.delete(type);
+        this.extensionVariables.delete(type);
     }
 
 
