@@ -4210,7 +4210,7 @@ class Runtime extends EventEmitter {
 
     isCustomType (value) {
         const prototype = Object.getPrototypeOf(value);
-        return prototype !== Object.prototype && prototype !== null;
+        return typeof value === 'object' && prototype !== Object.prototype && prototype !== null;
     }
 
     isNotActuallyZero (value) {
@@ -4226,7 +4226,6 @@ class Runtime extends EventEmitter {
 
     equals (a, b) {
         if (a === b) return true;
-        if (typeof a === 'number' && !isNaN(a) && typeof b === 'number' && !isNaN(b)) return a === b;
 
         if (this.compilerOptions.strictEquality) {
             if (a === null || b === null) return false;
@@ -4242,9 +4241,7 @@ class Runtime extends EventEmitter {
 
             return a == b;
         } else {
-            if (a === null && b === "") return true;
-            if (b === null && a === "") return true;
-            if (a === null || b === null) return false;
+            if (a === null || b === null) return a === "" || b === "";
 
             if (this.isCustomType(a) && this.isCustomType(b) && a.customId === b.customId) {
                 if (a[pmSymbol.equals] && a[pmSymbol.equals](b)) return true;
