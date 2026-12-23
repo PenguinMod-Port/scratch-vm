@@ -902,6 +902,14 @@ class Runtime extends EventEmitter {
     }
 
     /**
+     * Event name for reporting that an extension was removed.
+     * @const {string}
+     */
+    static get EXTENSION_REMOVED () {
+        return 'EXTENSION_REMOVED';
+    }
+
+    /**
      * Event name for reporting that an extension as asked for a custom field to be added
      * @const {string}
      */
@@ -1299,8 +1307,7 @@ class Runtime extends EventEmitter {
         const extension_index = this._blockInfo.findIndex(info => info.id === extension_id);
         const info = this._blockInfo[extension_index];
         this._blockInfo.splice(extension_index, 1);
-        // TODO: Emit change
-        // this.emit(Runtime.EXTENSION_REMOVED)
+        this.emit(Runtime.EXTENSION_REMOVED, extension_id);
         const opcodes = new Set(info.blocks.map(({info}) => info.opcode));
         for (let target of this.targets) {
             for (let block_id in target.blocks._blocks) {
