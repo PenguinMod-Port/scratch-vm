@@ -388,6 +388,28 @@ class ExtensionManager {
         return this.refreshBlocks(optExtensionId);
     }
 
+    /**
+     * Lets an extension be removed by
+     * @param {string} id
+     */
+    removeExtension(id) {
+        const service_name = this._loadedExtensions.get(id);
+        if(!service_name) return;
+        const { provider, isRemote} = dispatch._getServiceProvider(service_name);
+        if (isRemote || typeof provider.dispose === "function") dispatch.call(service_name, "dispose");
+
+        delete dispatch.services[service_name];
+        delete this.runtime[`ext_${id}`];
+        this._loadedExtensions.delete(id);
+
+        dispatch.call("runtime", "_removeExtensionPrimatives", id);
+        this.refreshBlocks();
+
+        if (service_name.indexOf(".") === -1) return;
+        const fake_worker_id = Number(service_name.slice(start_of_fkWId, -(id.length + 1)));
+        delete this.workerURLs[workerId]
+    }
+
     allocateWorker () {
         const id = this.nextExtensionWorker++;
         const workerInfo = this.pendingExtensions.shift();

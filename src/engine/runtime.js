@@ -1287,6 +1287,32 @@ class Runtime extends EventEmitter {
     }
 
     /**
+     * Removes the extension's primatives, and removes the extensions' blocks from all targets.
+     *
+     * TODO: Perhaps the second role of this should instead be handled somewhere else. It does need
+     *       doing, so here's not the worst place ever, but it'd be better as its own function.
+     *       Perhaps a "removeBlocksByOpcodes" or something like that? I'm not sure.
+     * @param {string} extension_id - Id of the extension being removed.
+     * @private
+     */
+    _removeExtensionPrimatives(extension_id) {
+        const extension_index = this._blockInfo.findIndex(info => info.id === extension_id);
+        const info = this._blockInfo[extension_index];
+        this._blockInfo.splice(extension_index, 1);
+        // TODO: Emit change
+        // this.emit(Runtime.EXTENSION_REMOVED)
+        const opcodes = new Set(info.blocks.map(({info}) => info.opcode));
+        for (let target of this.targets) {
+            for (let block_id in target.blocks._blocks) {
+                const opcode = target.blocks.getOpcode(block_id);
+                if (!opcodes.has(opcode)) continue;
+                target.deleteBlock(block_id);
+            }
+        }
+        this.emit(Runtime.BLOCKS_NEED_UPDATE);
+    }
+
+    /**
      * Reregister the primitives for an extension
      * @param  {ExtensionMetadata} extensionInfo - new info (results of running getInfo) for an extension
      * @private
