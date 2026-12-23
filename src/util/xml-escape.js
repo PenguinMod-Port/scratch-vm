@@ -19,13 +19,15 @@ const xmlEscape = function (unsafe) {
             return unsafe;
         }
     }
-    return unsafe.replace(/[<>&'"]/g, c => {
+    // eslint-disable-next-line no-control-regex
+    return unsafe.replace(/[\x00-\x08\x0B\x0E-\x1F<'&">\uD800-\uDFFF\uFFFE\uFFFF]/g, c => {
         switch (c) {
         case '<': return '&lt;';
         case '>': return '&gt;';
         case '&': return '&amp;';
         case '\'': return '&apos;';
         case '"': return '&quot;';
+        default: return `&#${c.codePointAt(0)};`;
         }
     });
 };
