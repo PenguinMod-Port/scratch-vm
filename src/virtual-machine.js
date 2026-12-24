@@ -53,6 +53,7 @@ const createRuntimeService = runtime => {
     const service = {};
     service._refreshExtensionPrimitives = runtime._refreshExtensionPrimitives.bind(runtime);
     service._registerExtensionPrimitives = runtime._registerExtensionPrimitives.bind(runtime);
+    service._removeExtensionPrimatives = runtime._removeExtensionPrimatives.bind(runtime);
     return service;
 };
 
@@ -941,7 +942,7 @@ class VirtualMachine extends EventEmitter {
             if (wholeProject) {
                 this.runtime.parseProjectOptions();
             }
-            
+
             // Update the VM user's knowledge of targets and blocks on the workspace.
             this.emitTargetsUpdate(false /* Don't emit project change */);
             this.emitWorkspaceUpdate();
