@@ -628,7 +628,7 @@ class Runtime extends EventEmitter {
         this.serializers = {};
 
         // pm version
-        this.pmVersion = new SemVer('0.7.3');
+        this.pmVersion = new SemVer('0.7.6');
 
         // deprecated camera states
         this.cameraStates = {};
@@ -1268,6 +1268,12 @@ class Runtime extends EventEmitter {
             menuIconURI: extensionInfo.menuIconURI
         };
 
+        if (extensionInfo.orderBlocks || extensionInfo.isDynamic) {
+            log.warn("Order blocks and the dynamic categories APIs are deprecated, and not recommended to be used.");
+            categoryInfo.orderBlocks = extensionInfo.orderBlocks;
+            extensionInfo.isDynamic = !!extensionInfo.isDynamic;
+        }
+
         if (extensionInfo.color) {
             categoryInfo.color = extensionInfo.color;
         } else if (extensionInfo.color1) {
@@ -1824,7 +1830,7 @@ class Runtime extends EventEmitter {
 
         const mutation = blockInfo.isDynamic ? `<mutation blockInfo="${xmlEscape(JSON.stringify(blockInfo))}"/>` : '';
         const inputs = context.inputList.join('');
-        const blockXML = `<block type="${xmlEscape(extendedOpcode)}">${mutation}${inputs}</block>`;
+        const blockXML = `<block inline="${blockInfo.isExternal ? 'false' : 'true'}" type="${xmlEscape(extendedOpcode)}">${mutation}${inputs}</block>`;
 
         if (blockInfo.extensions) {
             for (const extension of blockInfo.extensions) {
@@ -2264,13 +2270,15 @@ class Runtime extends EventEmitter {
                 statusButtonXML = 'showStatusButton="true"';
             }
 
+            const orderBlocks = categoryInfo.orderBlocks ?? ((blocks) => blocks);
+
             let xml = `<category name="${xmlEscape(name)}"`;
             xml += ` id="${xmlEscape(categoryInfo.id)}"`;
             xml += ` ${statusButtonXML}`;
             xml += ` ${colorXML}`;
             xml += ` ${textColorXML}`;
             xml += ` ${menuIconXML}>`;
-            xml += paletteBlocks.map(block => block.xml).join('');
+            xml += orderBlocks(paletteBlocks.map(block => block.xml)).join('');
             xml += '</category>';
 
             return {
@@ -4286,7 +4294,7 @@ class Runtime extends EventEmitter {
 
     isCustomType (value) {
         const prototype = Object.getPrototypeOf(value);
-        return prototype !== Object.prototype && prototype !== null;
+        return typeof value === 'object' && prototype !== Object.prototype && prototype !== null;
     }
 
     isNotActuallyZero (value) {
@@ -4302,7 +4310,6 @@ class Runtime extends EventEmitter {
 
     equals (a, b) {
         if (a === b) return true;
-        if (typeof a === 'number' && !isNaN(a) && typeof b === 'number' && !isNaN(b)) return a === b;
 
         if (this.compilerOptions.strictEquality) {
             if (a === null || b === null) return false;
@@ -4318,9 +4325,7 @@ class Runtime extends EventEmitter {
 
             return a == b;
         } else {
-            if (a === null && b === "") return true;
-            if (b === null && a === "") return true;
-            if (a === null || b === null) return false;
+            if (a === null || b === null) return a === "" || b === "";
 
             if (this.isCustomType(a) && this.isCustomType(b) && a.customId === b.customId) {
                 if (a[pmSymbol.equals] && a[pmSymbol.equals](b)) return true;

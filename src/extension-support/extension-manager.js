@@ -77,6 +77,9 @@ const defaultBuiltinExtensions = {
     SPjavascriptV2: () => require('../extensions/penguinmod/SPjavascriptV2'),
     SPspeechBubbles: () => require('../extensions/penguinmod/SPspeechBubbles'),
 
+    // joke extensions
+    jwKylomask: () => require('../extensions/penguinmod/jwKylomask'),
+
     // old ass deprecated extensions
     jwUnite: () => require('../extensions/penguinmod/jwUnite'),
     pmCamera: () => require('../extensions/penguinmod/pmCamera'),
@@ -296,7 +299,7 @@ class ExtensionManager {
                 dispatch.setServiceSync(serviceName, extensionObject);
                 dispatch.callSync('extensions', 'registerExtensionServiceSync', serviceName);
                 this._loadedExtensions.set(extensionInfo.id, serviceName);
-
+                this.runtime.compilerRegisterExtension(extensionInfo.id, extensionObject);
                 await this.loadNewDependencies(extensionInfo.id);
             }
 
@@ -371,6 +374,18 @@ class ExtensionManager {
         }
         const allPromises = Array.from(this._loadedExtensions.values()).map(refresh);
         return Promise.all(allPromises);
+    }
+
+    /**
+     * Used to be used with an older API, but there's not really a reason to reimplement it,
+     * since it's just refreshBlocks with a small condition.
+     *
+     * Could be useful in a few circumstances, but not for right now.
+     *
+     * @deprecated
+     */
+    refreshDynamicCategorys(optExtensionId) {
+        return this.refreshBlocks(optExtensionId);
     }
 
     allocateWorker () {
