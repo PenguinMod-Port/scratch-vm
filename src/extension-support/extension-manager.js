@@ -764,9 +764,6 @@ class ExtensionManager {
      * @param {string} extensionId 
      * @param {string} name 
      * @param {Object} options
-     * @param {string?} options.castOpcode
-     * @param {((constant: IntermediateInput) => void)?} options.castConstant
-     * @param {((constant: IntermediateInput) => string)?} options.constantToJS
      * @returns {bigint}
      */
     createCompilerType(extensionId, name, options = {}) {

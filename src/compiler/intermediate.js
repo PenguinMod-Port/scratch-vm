@@ -77,7 +77,11 @@ class IntermediateInput {
         return InputType.NUMBER_ZERO;
     }
 
-    /** @type {Map<bigint, {castOpcode?: string, castConstant?: (input: IntermediateInput) => void, constantToJS?: (constant: IntermediateInput) => string}} */
+    /** @type {Map<bigint, {
+     *  castOpcode?: string,
+     *  castConstant?: (input: IntermediateInput, InputType: typeof InputType) => boolean,
+     *  constantToJS?: (constant: IntermediateInput) => string
+     * }} */
     static customTypes = new Map();
 
     /**
@@ -232,8 +236,7 @@ class IntermediateInput {
                 break;
             default:
                 if (customType && customType.castConstant) {
-                    customType.castConstant(this);
-                    break;
+                    if (customType.castConstant(this, InputType)) break;
                 }
                 return new IntermediateInput(castOpcode, targetType, {target: this});
             }
