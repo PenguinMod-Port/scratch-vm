@@ -328,24 +328,24 @@ class ArrayType {
     }
 
     toMonitorContent() {
-        return ArrayType.tableDisplay(this, '1px solid #fff', '#ffffff33', 'ffffff00')
+        return ArrayType.tableDisplay(this, '1px solid #fff', '#ffffff33', 'ffffff00');
     }
 
     toReporterContent() {
-        return ArrayType.tableDisplay(this)
+        return ArrayType.tableDisplay(this);
     }
 
     flat(depth = 1) {
-        depth = Math.floor(depth)
-        if (depth < 1) return this
+        depth = Math.floor(depth);
+        if (depth < 1) return this;
         return new ArrayType(this.array.reduce((o, v) => {
-            if (v instanceof ArrayType) return [...o, ...v.flat(depth - 1).array]
-            return [...o, v]
-        }, []), true)
+            if (v instanceof ArrayType) return [...o, ...v.flat(depth - 1).array];
+            return [...o, v];
+        }, []), true);
     }
 
     get length() {
-        return this.array.length
+        return this.array.length;
     }
 
     static range(start, end) {
@@ -440,6 +440,54 @@ const jwArray = {
         shape: BlockShape.SQUARE,
         exemptFromNormalization: true,
         check: ["Array"]
+    },
+    opcodes: {
+        PARSE: 'jwArray.parse',
+        PARSE_UNSAFE: 'jwArray.parseUnsafe',
+        VALIDATE: 'jwArray.validate',
+
+        BLANK_LENGTH: 'jwArray.blankLength',
+
+        RANGE: 'jwArray.range',
+        SPLIT: 'jwArray.split',
+        SPLIT_CHARS: 'jwArray.splitChars',
+
+        BUILDER: 'jwArray.builder',
+        BUILDER_CURRENT: 'jwArray.builderCurrent',
+        BUILDER_APPEND: 'jwArray.builderAppend',
+        BUILDER_SET: 'jwArray.builderSet',
+
+        GET: 'jwArray.get',
+        ITEMS: 'jwArray.items',
+        INDEX: 'jwArray.index',
+        HAS: 'jwArray.has',
+        LENGTH: 'jwArray.length',
+
+        SET: 'jwArray.set',
+        APPEND: 'jwArray.append',
+        INSERT: 'jwArray.insert',
+        CONCAT: 'jwArray.concat',
+        FILL: 'jwArray.fill',
+
+        REVERSE: 'jwArray.reverse',
+        SPLICE: 'jwArray.splice',
+        REPEAT: 'jwArray.repeat',
+        FLAT: 'jwArray.flat',
+        SHUFFLE: 'jwArray.shuffle',
+
+        TO_STRING: 'jwArray.toString',
+        JOIN: 'jwArray.join',
+        SUM: 'jwArray.sum',
+
+        LOOP_INDEX: 'jwArray.loopIndex',
+        LOOP_VALUE: 'jwArray.loopValue',
+        FOR_EACH: 'jwArray.forEach',
+        FILTER: 'jwArray.filter',
+        MAP: 'jwArray.map',
+        BASIC_SORT: 'jwArray.basicSort',
+
+        FROM_LIST: 'jwArray.fromList',
+        TO_LIST: 'jwArray.toList',
     }
 }
 
@@ -466,8 +514,33 @@ class Extension {
                 return w
             }), true)
         );
-        vm.extensionManager.extendCompiler("jwArray", this.extendCompiler.bind(this));
-        //vm.runtime.registerCompiledExtensionBlocks('jwArray', this.getCompileInfo());
+        vm.extensionManager.extendCompiler('jwArray', this.extendCompiler.bind(this));
+        vm.extensionManager.createCompilerType('jwArray', 'safe', { // toType to this when read-only
+            castOpcode: jwArray.opcodes.PARSE,
+            castConstant(block, InputType) {
+                if (block.type === InputType.JWARRAY_UNSAFE) {
+                    block.type = InputType.JWARRAY_SAFE;
+                    return true;
+                }
+            },
+            constantToJS(block) {
+                const node = block.inputs;
+                return `(new vm.jwArray.Type([${node.value.map(v => this.descendInput(v))}]))`;
+            }
+        });
+        vm.extensionManager.createCompilerType('jwArray', 'unsafe', { // toType to this when writing to array
+            castOpcode: jwArray.opcodes.PARSE_UNSAFE,
+            castConstant(block, InputType) {
+                if (block.type === InputType.JWARRAY_SAFE) {
+                    //block.type = InputType.JWARRAY_UNSAFE; its a constant we dont care
+                    return true;
+                }
+            },
+            constantToJS(block) {
+                const node = block.inputs;
+                return `(new vm.jwArray.Type([${node.value.map(v => this.descendInput(v))}]))`;
+            }
+        });
     }
     getInfo() {
         return {
@@ -997,62 +1070,15 @@ class Extension {
     }
 
     extendCompiler({IntermediateStackBlock, IntermediateInput, InputType, InputOpcode}) {
-        const opcodes = {
-            PARSE: 'jwArray.parse',
-            VALIDATE: 'jwArray.validate',
-
-            EXPANDABLE: 'jwArray.expandable',
-            BLANK_LENGTH: 'jwArray.blankLength',
-
-            RANGE: 'jwArray.range',
-            SPLIT: 'jwArray.split',
-            SPLIT_CHARS: 'jwArray.splitChars',
-
-            BUILDER: 'jwArray.builder',
-            BUILDER_CURRENT: 'jwArray.builderCurrent',
-            BUILDER_APPEND: 'jwArray.builderAppend',
-            BUILDER_SET: 'jwArray.builderSet',
-
-            GET: 'jwArray.get',
-            ITEMS: 'jwArray.items',
-            INDEX: 'jwArray.index',
-            HAS: 'jwArray.has',
-            LENGTH: 'jwArray.length',
-
-            SET: 'jwArray.set',
-            APPEND: 'jwArray.append',
-            INSERT: 'jwArray.insert',
-            CONCAT: 'jwArray.concat',
-            FILL: 'jwArray.fill',
-
-            REVERSE: 'jwArray.reverse',
-            SPLICE: 'jwArray.splice',
-            REPEAT: 'jwArray.repeat',
-            FLAT: 'jwArray.flat',
-            SHUFFLE: 'jwArray.shuffle',
-
-            TO_STRING: 'jwArray.toString',
-            JOIN: 'jwArray.join',
-            SUM: 'jwArray.sum',
-
-            LOOP_INDEX: 'jwArray.loopIndex',
-            LOOP_VALUE: 'jwArray.loopValue',
-            FOR_EACH: 'jwArray.forEach',
-            FILTER: 'jwArray.filter',
-            MAP: 'jwArray.map',
-            BASIC_SORT: 'jwArray.basicSort',
-
-            FROM_LIST: 'jwArray.fromList',
-            TO_LIST: 'jwArray.toList',
-        }
+        const opcodes = jwArray.opcodes;
 
         return {
             ir: {
                 reporter(block) {
                     switch (block.opcode) {
                         case 'jwArray_parse':
-                            return new IntermediateInput(opcodes.PARSE, InputType.CUSTOM_TYPE, {
-                                input: this.descendInputOfBlock(block, 'INPUT')
+                            return new IntermediateInput(opcodes.PARSE, InputType.JWARRAY_SAFE, {
+                                target: this.descendInputOfBlock(block, 'INPUT')
                             });
                         case 'jwArray_validate':
                             return new IntermediateInput(opcodes.VALIDATE, InputType.BOOLEAN, {
@@ -1060,136 +1086,135 @@ class Extension {
                             });
 
                         case 'jwArray_blank':
-                            return new IntermediateInput(opcodes.EXPANDABLE, InputType.CUSTOM_TYPE, {
-                                values: []
-                            });
+                            return this.createTypedConstantInput([], InputType.JWARRAY_SAFE);
                         case 'jwArray_blankLength':
-                            return new IntermediateInput(opcodes.BLANK_LENGTH, InputType.CUSTOM_TYPE, {
+                            return new IntermediateInput(opcodes.BLANK_LENGTH, InputType.JWARRAY_SAFE, {
                                 len: this.descendInputOfBlock(block, 'LENGTH').toType(InputType.NUMBER)
                             });
 
                         case 'jwArray_expandable':
-                            return new IntermediateInput(opcodes.EXPANDABLE, InputType.CUSTOM_TYPE, {
-                                values: this.descendExpandableValue(block, 'EXPANDABLE', 'VALUE')
-                            });
+                            return this.createTypedConstantInput(this.descendExpandableValue(block, 'EXPANDABLE', 'VALUE'), InputType.JWARRAY_SAFE);
                         case 'jwArray_range':
-                            return new IntermediateInput(opcodes.RANGE, InputType.CUSTOM_TYPE, {
+                            return new IntermediateInput(opcodes.RANGE, InputType.JWARRAY_SAFE, {
                                 start: this.descendInputOfBlock(block, 'START').toType(InputType.NUMBER),
                                 end: this.descendInputOfBlock(block, 'END').toType(InputType.NUMBER)
                             });
                         case 'jwArray_split':
-                            return new IntermediateInput(opcodes.SPLIT, InputType.CUSTOM_TYPE, {
+                            return new IntermediateInput(opcodes.SPLIT, InputType.JWARRAY_SAFE, {
                                 string: this.descendInputOfBlock(block, 'STRING').toType(InputType.STRING),
                                 divider: this.descendInputOfBlock(block, 'DIVIDER').toType(InputType.STRING)
                             });
                         case 'jwArray_splitChars':
-                            return new IntermediateInput(opcodes.SPLIT_CHARS, InputType.CUSTOM_TYPE, {
+                            return new IntermediateInput(opcodes.SPLIT_CHARS, InputType.JWARRAY_SAFE, {
                                 string: this.descendInputOfBlock(block, 'STRING').toType(InputType.STRING),
                                 chars: this.descendInputOfBlock(block, 'CHARS').toType(InputType.NUMBER)
                             });
 
                         case 'jwArray_builder':
-                            return new IntermediateInput(opcodes.BUILDER, InputType.CUSTOM_TYPE, {
+                            return new IntermediateInput(opcodes.BUILDER, InputType.JWARRAY_SAFE, {
                                 substack: this.descendSubstack(block, 'SUBSTACK')
                             });
                         case 'jwArray_builderCurrent':
-                            return new IntermediateInput(opcodes.BUILDER_CURRENT, InputType.CUSTOM_TYPE);
+                            return new IntermediateInput(opcodes.BUILDER_CURRENT, InputType.JWARRAY_SAFE);
                         
                         case 'jwArray_get':
                             return new IntermediateInput(opcodes.GET, InputType.ANY, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE),
                                 index: this.descendInputOfBlock(block, 'INDEX').toType(InputType.NUMBER)
                             });
                         case 'jwArray_items':
-                            return new IntermediateInput(opcodes.ITEMS, InputType.CUSTOM_TYPE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                            return new IntermediateInput(opcodes.ITEMS, InputType.JWARRAY_SAFE, {
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE),
                                 from: this.descendInputOfBlock(block, 'X').toType(InputType.NUMBER),
                                 to: this.descendInputOfBlock(block, 'Y').toType(InputType.NUMBER)
                             });
                         case 'jwArray_index':
                             return new IntermediateInput(opcodes.INDEX, InputType.NUMBER_WHOLE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
-                                value: this.descendInputOfBlock(block, 'VALUE')
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE),
+                                value: this.descendInputOfBlock(block, 'VALUE').toType(InputType.JWARRAY_SAFE)
                             });
                         case 'jwArray_has':
                             return new IntermediateInput(opcodes.HAS, InputType.BOOLEAN, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE),
                                 value: this.descendInputOfBlock(block, 'VALUE')
                             });
                         case 'jwArray_length':
                             return new IntermediateInput(opcodes.LENGTH, InputType.NUMBER_WHOLE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY')
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE)
                             });
 
                         case 'jwArray_set':
-                            return new IntermediateInput(opcodes.SET, InputType.CUSTOM_TYPE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                            return new IntermediateInput(opcodes.SET, InputType.JWARRAY_SAFE, {
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_UNSAFE),
                                 index: this.descendInputOfBlock(block, 'INDEX').toType(InputType.NUMBER),
                                 value: this.descendInputOfBlock(block, 'VALUE')
                             });
                         case 'jwArray_append':
-                            return new IntermediateInput(opcodes.APPEND, InputType.CUSTOM_TYPE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                            return new IntermediateInput(opcodes.APPEND, InputType.JWARRAY_SAFE, {
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_UNSAFE),
                                 value: this.descendInputOfBlock(block, 'VALUE')
                             });
                         case 'jwArray_insert':
-                            return new IntermediateInput(opcodes.INSERT, InputType.CUSTOM_TYPE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                            return new IntermediateInput(opcodes.INSERT, InputType.JWARRAY_SAFE, {
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_UNSAFE),
                                 index: this.descendInputOfBlock(block, 'INDEX').toType(InputType.NUMBER),
                                 value: this.descendInputOfBlock(block, 'VALUE')
                             });
                         case 'jwArray_concat':
-                            return new IntermediateInput(opcodes.CONCAT, InputType.CUSTOM_TYPE, {
-                                values: [this.descendInputOfBlock(block, 'ONE'), this.descendInputOfBlock(block, 'TWO')]
+                            return new IntermediateInput(opcodes.CONCAT, InputType.JWARRAY_SAFE, {
+                                values: [
+                                    this.descendInputOfBlock(block, 'ONE').toType(InputType.JWARRAY_SAFE),
+                                    this.descendInputOfBlock(block, 'TWO').toType(InputType.JWARRAY_SAFE)
+                                ]
                             });
                         case 'jwArray_concatExpandable':
-                            return new IntermediateInput(opcodes.CONCAT, InputType.CUSTOM_TYPE, {
-                                values: this.descendExpandableValue(block, 'EXPANDABLE', 'ARRAY')
-                            })
+                            return new IntermediateInput(opcodes.CONCAT, InputType.JWARRAY_SAFE, {
+                                values: this.descendExpandableValue(block, 'EXPANDABLE', 'ARRAY', InputType.JWARRAY_SAFE)
+                            });
                         case 'jwArray_fill':
-                            return new IntermediateInput(opcodes.FILL, InputType.CUSTOM_TYPE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                            return new IntermediateInput(opcodes.FILL, InputType.JWARRAY_SAFE, {
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_UNSAFE),
                                 value: this.descendInputOfBlock(block, 'VALUE')
                             });
                         
                         case 'jwArray_reverse':
-                            return new IntermediateInput(opcodes.REVERSE, InputType.CUSTOM_TYPE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY')
+                            return new IntermediateInput(opcodes.REVERSE, InputType.JWARRAY_SAFE, {
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_UNSAFE)
                             });
                         case 'jwArray_splice':
-                            return new IntermediateInput(opcodes.SPLICE, InputType.CUSTOM_TYPE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                            return new IntermediateInput(opcodes.SPLICE, InputType.JWARRAY_SAFE, {
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_UNSAFE),
                                 index: this.descendInputOfBlock(block, 'INDEX').toType(InputType.NUMBER),
                                 items: this.descendInputOfBlock(block, 'ITEMS').toType(InputType.NUMBER)
                             });
                         case 'jwArray_repeat':
-                            return new IntermediateInput(opcodes.REPEAT, InputType.CUSTOM_TYPE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                            return new IntermediateInput(opcodes.REPEAT, InputType.JWARRAY_SAFE, {
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE),
                                 times: this.descendInputOfBlock(block, 'TIMES').toType(InputType.NUMBER)
                             });
                         case 'jwArray_flat':
-                            return new IntermediateInput(opcodes.FLAT, InputType.CUSTOM_TYPE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                            return new IntermediateInput(opcodes.FLAT, InputType.JWARRAY_SAFE, {
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE),
                                 depth: this.descendInputOfBlock(block, 'DEPTH').toType(InputType.NUMBER)
                             });
                         case 'jwArray_shuffle':
-                            return new IntermediateInput(opcodes.SHUFFLE, InputType.CUSTOM_TYPE, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                            return new IntermediateInput(opcodes.SHUFFLE, InputType.JWARRAY_SAFE, {
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_UNSAFE),
                             });
 
                         case 'jwArray_toString':
                             return new IntermediateInput(opcodes.TO_STRING, InputType.STRING, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE),
                                 pretty: block.fields.FORMAT.value === 'pretty'
                             });
                         case 'jwArray_join':
                             return new IntermediateInput(opcodes.JOIN, InputType.STRING, {
-                                array: this.descendInputOfBlock(block, 'ARRAY'),
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE),
                                 divider: this.descendInputOfBlock(block, 'DIVIDER')
                             });
                         case 'jwArray_sum':
                             return new IntermediateInput(opcodes.SUM, InputType.NUMBER, {
-                                array: this.descendInputOfBlock(block, 'ARRAY')
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE)
                             });
                         
                         case 'jwArray_forEachI':
@@ -1197,23 +1222,23 @@ class Extension {
                         case 'jwArray_forEachV':
                             return new IntermediateInput(opcodes.LOOP_VALUE, InputType.ANY);
                         case 'jwArray_filter':
-                            return new IntermediateInput(opcodes.FILTER, InputType.CUSTOM_TYPE, {
+                            return new IntermediateInput(opcodes.FILTER, InputType.JWARRAY_SAFE, {
                                 array: this.descendInputOfBlock(block, 'ARRAY'),
                                 predicate: this.descendInputOfBlock(block, 'PREDICATE').toType(InputType.BOOLEAN)
                             }, true);
                         case 'jwArray_map':
-                            return new IntermediateInput(opcodes.MAP, InputType.CUSTOM_TYPE, {
+                            return new IntermediateInput(opcodes.MAP, InputType.JWARRAY_SAFE, {
                                 array: this.descendInputOfBlock(block, 'ARRAY'),
                                 value: this.descendInputOfBlock(block, 'VALUE')
                             }, true);
                         case 'jwArray_basicSort':
-                            return new IntermediateInput(opcodes.BASIC_SORT, InputType.CUSTOM_TYPE, {
+                            return new IntermediateInput(opcodes.BASIC_SORT, InputType.JWARRAY_SAFE, {
                                 array: this.descendInputOfBlock(block, 'ARRAY'),
                                 value: this.descendInputOfBlock(block, 'VALUE')
                             }, true);
 
                         case 'jwArray_fromList':
-                            return new IntermediateInput(opcodes.FROM_LIST, InputType.CUSTOM_TYPE, {
+                            return new IntermediateInput(opcodes.FROM_LIST, InputType.JWARRAY_SAFE, {
                                 list: this.descendVariable(block, 'LIST', 'list')
                             });
                     }
@@ -1226,7 +1251,7 @@ class Extension {
                             });
                         case 'jwArray_builderSet':
                             return new IntermediateStackBlock(opcodes.BUILDER_SET, {
-                                array: this.descendInputOfBlock(block, 'ARRAY')
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE)
                             });
                         
                         case 'jwArray_forEach':
@@ -1238,7 +1263,7 @@ class Extension {
                         case 'jwArray_toList':
                             return new IntermediateStackBlock(opcodes.TO_LIST, {
                                 list: this.descendVariable(block, 'LIST', 'list'),
-                                array: this.descendInputOfBlock(block, 'ARRAY')
+                                array: this.descendInputOfBlock(block, 'ARRAY').toType(InputType.JWARRAY_SAFE)
                             });
                     }
                 }
@@ -1249,12 +1274,12 @@ class Extension {
 
                     switch (block.opcode) {
                         case opcodes.PARSE:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.input)}, true)`;
+                            return `vm.jwArray.Type.toArray(${this.descendInput(node.target)}, true)`;
+                        case opcodes.PARSE_UNSAFE:
+                            return `vm.jwArray.Type.toArray(${this.descendInput(node.target)})`;
                         case opcodes.VALIDATE:
                             return `vm.jwArray.Type.validArray(${this.descendInput(node.input)})`;
 
-                        case opcodes.EXPANDABLE:
-                            return `(new vm.jwArray.Type([${node.values.map(v => this.descendInput(v)).join(', ')}]${node.values.length == 0 ? ', true' : ''}))`
                         case opcodes.BLANK_LENGTH:
                             return `(new vm.jwArray.Type(Array(vm.jwArray.Type.parseLength(${this.descendInput(node.len)})).fill(null), true))`;
 
@@ -1278,44 +1303,44 @@ class Extension {
                             return `(new vm.jwArray.Type(typeof _jwArrayBuilder !== "undefined" ? _jwArrayBuilder : [], true))`;
                         
                         case opcodes.GET:
-                            return `(vm.jwArray.Type.toArray(${this.descendInput(node.array)}, true).array[${this.descendInput(node.index)}-1] ?? null)`;
+                            return `(${this.descendInput(node.array)}.array[${this.descendInput(node.index)}-1] ?? null)`;
                         case opcodes.ITEMS:
-                            return `(new vm.jwArray.Type(vm.jwArray.Type.toArray(${this.descendInput(node.array)}, true).array.slice(Math.max(${this.descendInput(node.from)} - 1, 0), Math.max(${this.descendInput(node.to)}, 0)), true))`;
+                            return `(new vm.jwArray.Type(${this.descendInput(node.array)}.array.slice(Math.max(${this.descendInput(node.from)} - 1, 0), Math.max(${this.descendInput(node.to)}, 0)), true))`;
                         case opcodes.INDEX:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}, true).indexOf(${this.descendInput(node.value)})`;
+                            return `${this.descendInput(node.array)}.indexOf(${this.descendInput(node.value)})`;
                         case opcodes.HAS:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}, true).has(${this.descendInput(node.value)})`;
+                            return `${this.descendInput(node.array)}.has(${this.descendInput(node.value)})`;
                         case opcodes.LENGTH:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}, true).length`;
+                            return `${this.descendInput(node.array)}.length`;
 
                         case opcodes.SET:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).set(${this.descendInput(node.index)}, ${this.descendInput(node.value)})`;
+                            return `${this.descendInput(node.array)}.set(${this.descendInput(node.index)}, ${this.descendInput(node.value)})`;
                         case opcodes.APPEND:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).append(${this.descendInput(node.value)})`;
+                            return `${this.descendInput(node.array)}.append(${this.descendInput(node.value)})`;
                         case opcodes.INSERT:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).insert(${this.descendInput(node.value)}, ${this.descendInput(node.index)})`;
+                            return `${this.descendInput(node.array)}.insert(${this.descendInput(node.value)}, ${this.descendInput(node.index)})`;
                         case opcodes.CONCAT:
-                            return `vm.jwArray.Type.concat(${node.values.map(v => `vm.jwArray.Type.toArray(${this.descendInput(v)}, true)`).join(', ')})`;
+                            return `vm.jwArray.Type.concat(${node.values.map(v => this.descendInput(v)).join(', ')})`;
                         case opcodes.FILL:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).fill(${this.descendInput(node.value)})`;
+                            return `${this.descendInput(node.array)}.fill(${this.descendInput(node.value)})`;
                         
                         case opcodes.REVERSE:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).reverse()`;
+                            return `${this.descendInput(node.array)}.reverse()`;
                         case opcodes.SPLICE:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).splice(${this.descendInput(node.index)}, ${this.descendInput(node.items)})`;
+                            return `${this.descendInput(node.array)}.splice(${this.descendInput(node.index)}, ${this.descendInput(node.items)})`;
                         case opcodes.REPEAT:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).repeat(${this.descendInput(node.times)})`;
+                            return `${this.descendInput(node.array)}.repeat(${this.descendInput(node.times)})`;
                         case opcodes.FLAT:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).flat(${this.descendInput(node.depth)})`;
+                            return `${this.descendInput(node.array)}.flat(${this.descendInput(node.depth)})`;
                         case opcodes.SHUFFLE:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).shuffle()`;
+                            return `${this.descendInput(node.array)}.shuffle()`;
                         
                         case opcodes.TO_STRING:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).toString(${node.pretty ? 'true' : ''})`;
+                            return `${this.descendInput(node.array)}.toString(${node.pretty ? 'true' : ''})`;
                         case opcodes.JOIN:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).array.join(${this.descendInput(node.divider)})`;
+                            return `${this.descendInput(node.array)}.array.join(${this.descendInput(node.divider)})`;
                         case opcodes.SUM:
-                            return `vm.jwArray.Type.toArray(${this.descendInput(node.array)}).array.reduce((o, v) => o + (Number(v) || 0), 0)`;
+                            return `${this.descendInput(node.array)}.array.reduce((o, v) => o + (Number(v) || 0), 0)`;
                         
                         case opcodes.LOOP_INDEX:
                             return `(typeof _jwArrayLoop !== "undefined" ? Number(_jwArrayLoop[0]) + 1 : 0)`;
@@ -1380,7 +1405,7 @@ class Extension {
                             this.source += `if (typeof _jwArrayBuilder !== "undefined") _jwArrayBuilder.push(vm.jwArray.Type.forArray(${this.descendInput(node.value)}));\n`;
                             return true;
                         case opcodes.BUILDER_SET:
-                            this.source += `if (typeof _jwArrayBuilder !== "undefined") _jwArrayBuilder = vm.jwArray.Type.toArray(${this.descendInput(node.array)}).array;\n`;
+                            this.source += `if (typeof _jwArrayBuilder !== "undefined") _jwArrayBuilder = ${this.descendInput(node.array)}.array;\n`;
                             return true;
                         
                         case opcodes.FOR_EACH:
@@ -1394,7 +1419,7 @@ class Extension {
                             return true;
                             
                         case opcodes.TO_LIST:
-                            this.source += `${this.referenceVariable(node.list)}.value = vm.jwArray.Type.toArray(${this.descendInput(node.array)}).array;\n`;
+                            this.source += `${this.referenceVariable(node.list)}.value = ${this.descendInput(node.array)}.array;\n`;
                             return true;
                     }
                 }
