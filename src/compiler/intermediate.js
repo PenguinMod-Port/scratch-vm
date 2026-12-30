@@ -77,6 +77,9 @@ class IntermediateInput {
         return InputType.NUMBER_ZERO;
     }
 
+    /** @type {Map<bigint, {castOpcode?: string, castConstant?: (input: IntermediateInput) => void, constantToJS?: (constant: IntermediateInput) => string}} */
+    static customTypes = new Map();
+
     /**
      * @param {InputOpcode} opcode
      * @param {InputType} type
@@ -132,7 +135,7 @@ class IntermediateInput {
      * @returns
      */
     isSometimesType (type) {
-        return (this.type & type) !== 0;
+        return (this.type & type) !== 0n;
     }
 
     /**
@@ -152,7 +155,9 @@ class IntermediateInput {
      * @returns {IntermediateInput} An input with the new type.
      */
     toType (targetType) {
+        const customType = IntermediateInput.customTypes.get(targetType);
         let castOpcode;
+
         switch (targetType) {
         case InputType.BOOLEAN:
             castOpcode = InputOpcode.CAST_BOOLEAN;
@@ -173,6 +178,11 @@ class IntermediateInput {
             castOpcode = InputOpcode.CAST_COLOR;
             break;
         default:
+            if (customType && customType.castOpcode) {
+                castOpcode = customType.castOpcode;
+                break;
+            }
+
             log.warn(`Cannot cast to type: ${targetType}`, this);
             throw new Error(`Cannot cast to type: ${targetType}`);
         }
@@ -220,7 +230,14 @@ class IntermediateInput {
                 this.inputs.value = Cast.toRgbColorList(this.inputs.value);
                 this.type = InputType.COLOR;
                 break;
+            default:
+                if (customType && customType.castConstant) {
+                    customType.castConstant(this);
+                    break;
+                }
+                return new IntermediateInput(castOpcode, targetType, {target: this});
             }
+
             return this;
         }
 

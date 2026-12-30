@@ -239,7 +239,9 @@ class JSGenerator {
         case InputOpcode.OLD_COMPILER_COMPATIBILITY_LAYER:
             return this.oldCompilerStub.descendInputFromNewCompiler(block);
 
-        case InputOpcode.CONSTANT:
+        case InputOpcode.CONSTANT: {
+            const customType = IntermediateInput.customTypes.get(block.type);
+
             if (block.isAlwaysType(InputType.NULL)) {
                 return "null";
             } else if (block.isAlwaysType(InputType.NUMBER)) {
@@ -260,7 +262,10 @@ class JSGenerator {
                 return `[${node.value[0]},${node.value[1]},${node.value[2]},${node.value[3]}]`;
             } else if (block.isSometimesType(InputType.STRING)) {
                 return `"${sanitize(node.value.toString())}"`;
+            } else if (customType && customType.constantToJS) { 
+                return customType.constantToJS.call(this, block);
             } throw new Error(`JS: Unknown constant input type '${block.type}'.`);
+        }
 
         case InputOpcode.CONTROL_COUNTER:
             return 'runtime.ext_scratch3_control._counter';

@@ -193,6 +193,11 @@ class ScriptTreeGenerator {
         return new IntermediateInput(InputOpcode.CONSTANT, InputType.STRING_NAN, {value: constant});
     }
 
+    /** use for custom types */
+    createTypedConstantInput (constant, type) {
+        return new IntermediateInput(InputOpcode.CONSTANT, type, {value: constant});
+    }
+
     /**
      * Descend into a child input of a block. (eg. the input STRING of "length of ( )")
      * @param {*} parentBlock The parent Scratch block that contains the input.

@@ -16,85 +16,88 @@
  * those bits are not set.
  *
  * @readonly
- * @enum {number}
+ * @enum {bigint}
  */
 const InputType = {
     /** The value Infinity */
-    NUMBER_POS_INF: 0x001,
+    NUMBER_POS_INF: 0x001n,
     /** Any natural number */
-    NUMBER_POS_INT: 0x002,
+    NUMBER_POS_INT: 0x002n,
     /** Any positive fractional number, excluding integers. */
-    NUMBER_POS_FRACT: 0x004,
+    NUMBER_POS_FRACT: 0x004n,
     /** Any positive number excluding 0 and Infinity. Equal to NUMBER_POS_INT | NUMBER_POS_FRACT */
-    NUMBER_POS_REAL: 0x006,
+    NUMBER_POS_REAL: 0x006n,
     /** The value 0 */
-    NUMBER_ZERO: 0x008,
+    NUMBER_ZERO: 0x008n,
     /** The value -0 */
-    NUMBER_NEG_ZERO: 0x010,
+    NUMBER_NEG_ZERO: 0x010n,
     /** Any negitive integer excluding -0 */
-    NUMBER_NEG_INT: 0x020,
+    NUMBER_NEG_INT: 0x020n,
     /** Any negitive fractional number, excluding integers. */
-    NUMBER_NEG_FRACT: 0x040,
+    NUMBER_NEG_FRACT: 0x040n,
     /** Any negitive number excluding -0 and -Infinity. Equal to NUMBER_NEG_INT | NUMBER_NEG_FRACT */
-    NUMBER_NEG_REAL: 0x060,
+    NUMBER_NEG_REAL: 0x060n,
     /** The value -Infinity */
-    NUMBER_NEG_INF: 0x080,
+    NUMBER_NEG_INF: 0x080n,
 
     /** The value NaN */
-    NUMBER_NAN: 0x100,
+    NUMBER_NAN: 0x100n,
 
     /** Either 0 or -0. Equal to NUMBER_ZERO | NUMBER_NEG_ZERO */
-    NUMBER_ANY_ZERO: 0x018,
+    NUMBER_ANY_ZERO: 0x018n,
     /** Either Infinity or -Infinity. Equal to NUMBER_POS_INF | NUMBER_NEG_INF */
-    NUMBER_INF: 0x081,
+    NUMBER_INF: 0x081n,
     /** Any positive number, excluding 0. Equal to NUMBER_POS_REAL | NUMBER_POS_INF */
-    NUMBER_POS: 0x007,
+    NUMBER_POS: 0x007n,
     /** Any negitive number, excluding -0. Equal to NUMBER_NEG_REAL | NUMBER_NEG_INF */
-    NUMBER_NEG: 0x0E0,
+    NUMBER_NEG: 0x0E0n,
     /** Any whole number. Equal to NUMBER_POS_INT | NUMBER_ZERO */
-    NUMBER_WHOLE: 0x00A,
+    NUMBER_WHOLE: 0x00An,
     /** Any integer. Equal to NUMBER_POS_INT | NUMBER_ANY_ZERO | NUMBER_NEG_INT */
-    NUMBER_INT: 0x03A,
+    NUMBER_INT: 0x03An,
     /** Any number that works as an array index. Equal to NUMBER_INT | NUMBER_INF | NUMBER_NAN */
-    NUMBER_INDEX: 0x1BB,
+    NUMBER_INDEX: 0x1BBn,
     /** Any fractional non-integer numbers. Equal to NUMBER_POS_FRACT | NUMBER_NEG_FRACT */
-    NUMBER_FRACT: 0x44,
+    NUMBER_FRACT: 0x44n,
     /** Any real number. Equal to NUMBER_POS_REAL | NUMBER_ANY_ZERO | NUMBER_NEG_REAL */
-    NUMBER_REAL: 0x07E,
+    NUMBER_REAL: 0x07En,
 
     /** Any number, excluding NaN. Equal to NUMBER_REAL | NUMBER_INF */
-    NUMBER: 0x0FF,
+    NUMBER: 0x0FFn,
     /** Any number, including NaN. Equal to NUMBER | NUMBER_NAN */
-    NUMBER_OR_NAN: 0x1FF,
+    NUMBER_OR_NAN: 0x1FFn,
     /** Anything that can be interperated as a number. Equal to NUMBER | STRING_NUM | BOOLEAN */
-    NUMBER_INTERPRETABLE: 0x12FF,
+    NUMBER_INTERPRETABLE: 0x12FFn,
 
     /** Any string which as a non-NaN neumeric interpretation, excluding ''.  */
-    STRING_NUM: 0x200,
+    STRING_NUM: 0x200n,
     /** Any string which has no non-NaN neumeric interpretation, including ''. */
-    STRING_NAN: 0x400,
+    STRING_NAN: 0x400n,
     /** Either of the strings 'true' or 'false'. */
-    STRING_BOOLEAN: 0x800,
+    STRING_BOOLEAN: 0x800n,
 
     /** Any string. Equal to STRING_NUM | STRING_NAN | STRING_BOOLEAN */
-    STRING: 0xE00,
+    STRING: 0xE00n,
 
     /** Any boolean. */
-    BOOLEAN: 0x1000,
+    BOOLEAN: 0x1000n,
     /** Any input that can be interperated as a boolean. Equal to BOOLEAN | STRING_BOOLEAN */
-    BOOLEAN_INTERPRETABLE: 0x1800,
+    BOOLEAN_INTERPRETABLE: 0x1800n,
 
     /** An instance of a class (for custom types in extensions) */
-    CUSTOM_TYPE: 0x2000,
+    CUSTOM_TYPE: 0x2000n,
 
     /** The value 'null' */
-    NULL: 0x4000,
+    NULL: 0x4000n,
 
     /** Any value type (a type a scratch variable can hold). Equal to NUMBER_OR_NAN | STRING | BOOLEAN | CUSTOM_TYPE | NULL */
-    ANY: 0x7FFF,
+    ANY: 0x7FFFn,
 
     /** An array of values in the form [R, G, B] */
-    COLOR: 0x8000
+    COLOR: 0x8000n,
+
+    /** RESERVED (used for custom types) */
+    NEXT: 0x10000n
 };
 
 /**

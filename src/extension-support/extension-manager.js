@@ -759,6 +759,30 @@ class ExtensionManager {
         IRGenerator.compilerExtensions[extensionId] = ir ?? {};
         JSGenerator.compilerExtensions[extensionId] = js ?? {};
     }
+
+    /**
+     * @param {string} extensionId 
+     * @param {string} name 
+     * @param {Object} options
+     * @param {string?} options.castOpcode
+     * @param {((constant: IntermediateInput) => void)?} options.castConstant
+     * @param {((constant: IntermediateInput) => string)?} options.constantToJS
+     * @returns {bigint}
+     */
+    createCompilerType(extensionId, name, options = {}) {
+        const InputType = require('../compiler/enums.js').InputType;
+        const id = `${extensionId}_${name}`.toUpperCase();
+        if (!(id in InputType)) {
+            InputType[id] = InputType.NEXT;
+            InputType.ANY += InputType.NEXT;
+            InputType.NEXT *= 2n;
+        }
+
+        const IntermediateInput = require('../compiler/intermediate').IntermediateInput;
+        IntermediateInput.customTypes.set(InputType[id], options);
+
+        return InputType[id];
+    }
 }
 
 module.exports = ExtensionManager;
