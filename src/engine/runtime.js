@@ -870,6 +870,30 @@ class Runtime extends EventEmitter {
     }
 
     /**
+     * Event name for the creation of a variable.
+     * @const {string}
+     */
+    static get VARIABLE_CREATED () {
+        return 'variableCreate';
+    }
+
+    /**
+     * Event name for the renaming of a variable.
+     * @const {string}
+     */
+    static get VARIABLE_RENAMED () {
+        return 'variableChange';
+    }
+
+    /**
+     * Event name for the deletion of a variable.
+     * @const {string}
+     */
+    static get VARIABLE_DELETED () {
+        return 'variableDelete';
+    }
+
+    /**
      * Event name for report that a change was made to an extension in the toolbox.
      * @const {string}
      */
@@ -3899,6 +3923,40 @@ class Runtime extends EventEmitter {
      */
     emitProjectChanged () {
         this.emit(Runtime.PROJECT_CHANGED);
+    }
+
+    /**
+     * Report that a variable was created.
+     * @param {string} type - Variable type
+     * @param {string} id - Variable id
+     * @param {string} name - Variable name
+     * @param {boolean} isCloud - if the variable is a cloud variable
+     * @fires Runtime#variableCreate
+     */
+    emitVariableCreated (type, id, name, isCloud) {
+        this.emit(Runtime.VARIABLE_CREATED, type, id, name, isCloud);
+    }
+
+    /**
+     * Report that a variable was renamed.
+     * @param {string} type - Variable type
+     * @param {string} id - Variable id
+     * @param {string} newName - current variable name
+     * @param {string} oldName - previous name, prior to renaming
+     * @fires Runtime#variableChange
+     */
+    emitVariableRenamed (type, id, newName, oldName) {
+        this.emit(Runtime.VARIABLE_RENAMED, type, id, newName, oldName);
+    }
+
+    /**
+     * Report that a variable was deleted.
+     * @param {string} type - Variable type
+     * @param {string} id - Variable id
+     * @fires Runtime#variableChange
+     */
+    emitVariableDeleted (type, id, newName, oldName) {
+        this.emit(Runtime.VARIABLE_DELETED, type, id);
     }
 
     /**

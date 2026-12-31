@@ -572,6 +572,7 @@ class Blocks {
             if (e.isLocal && editingTarget && !editingTarget.isStage && !e.isCloud) {
                 if (!editingTarget.lookupVariableById(e.varId)) {
                     editingTarget.createVariable(e.varId, e.varName, e.varType);
+                    this.runtime.emitVariableCreated(e.varType, e.varId, e.varName, false);
                     this.emitProjectChanged();
                 }
             } else {
@@ -587,6 +588,7 @@ class Blocks {
                     }
                 }
                 stage.createVariable(e.varId, e.varName, e.varType, e.isCloud);
+                this.runtime.emitVariableCreated(e.varType, e.varId, e.varName, e.isCloud);
                 this.emitProjectChanged();
             }
             break;
@@ -607,6 +609,7 @@ class Blocks {
                     currTarget.blocks.updateBlocksAfterVarRename(e.varId, e.newName);
                 }
             }
+            this.runtime.emitVariableChanged(e.varType, e.varId, e.newName, e.oldName);
             this.emitProjectChanged();
             break;
         case 'var_delete': {
@@ -614,6 +617,7 @@ class Blocks {
             const target = (editingTarget && Object.prototype.hasOwnProperty.call(editingTarget.variables, e.varId)) ?
                 editingTarget : stage;
             target.deleteVariable(e.varId);
+            this.runtime.emitVariableDeleted(e.varType, e.varId);
             this.emitProjectChanged();
             break;
         }
