@@ -577,6 +577,22 @@ class Runtime extends EventEmitter {
         this._extensionAudioObjects = new Map();
 
         /**
+         * @type {Map<string, Variable>}
+         */
+        this.extensionVariables = new Map();
+
+        /**
+         * @type {Proxy}
+         * @deprecated
+         */
+        this._extensionVariables = new Proxy({},
+            {
+                get: (_, prop) => this.extensionVariables.get(prop),
+                set: (_, prop, value) => { this.extensionVariables.set(prop, value) },
+            }
+        );
+
+        /**
          * Responsible for managing custom fonts.
          */
         this.fontManager = new FontManager(this);
@@ -851,6 +867,30 @@ class Runtime extends EventEmitter {
      */
     static get PROJECT_CHANGED () {
         return 'PROJECT_CHANGED';
+    }
+
+    /**
+     * Event name for the creation of a variable.
+     * @const {string}
+     */
+    static get VARIABLE_CREATED () {
+        return 'variableCreate';
+    }
+
+    /**
+     * Event name for the renaming of a variable.
+     * @const {string}
+     */
+    static get VARIABLE_RENAMED () {
+        return 'variableChange';
+    }
+
+    /**
+     * Event name for the deletion of a variable.
+     * @const {string}
+     */
+    static get VARIABLE_DELETED () {
+        return 'variableDelete';
     }
 
     /**
@@ -1460,14 +1500,13 @@ class Runtime extends EventEmitter {
                 break;
 
             case MenuType.VARIABLE:
-                throw new Error("Variable dropdown is currently unimplemented, do not use.");
-                // delete baseJson.args0[0].options;
-                // baseJson.args0[0].variableTypes = [
-                //     menuInfo.variableType === 'scalar' ? Variable.SCALAR_TYPE : menuInfo.variableType
-                // ];
-                // baseJson.args0[0].variable = menuInfo.defaultName;
-                // baseJson.args0[0].type = 'field_variable';
-                // break;
+                delete baseJson.args0[0].options;
+                baseJson.args0[0].variableTypes = [
+                     menuInfo.variableType === 'scalar' ? Variable.SCALAR_TYPE : menuInfo.variableType
+                ];
+                baseJson.args0[0].variable = menuInfo.defaultName;
+                baseJson.args0[0].type = 'field_variable';
+                break;
         }
 
         return { json: baseJson };
@@ -1486,9 +1525,6 @@ class Runtime extends EventEmitter {
     _buildLegacyMenuForScratchBlocks (menuName, menuInfo, categoryInfo) {
         const menuId = this._makeExtensionMenuId(menuName, categoryInfo.id);
         const menuItems = this._convertMenuItems(menuInfo.items);
-        if (menuInfo.variableType || menuInfo.defaultName) {
-            throw new Error("Variable dropdown is currently unimplemented, do not use.");
-        }
         return {
             json: {
                 message0: '%1',
@@ -2843,6 +2879,16 @@ class Runtime extends EventEmitter {
      * @param {Target} target target to add
      */
     addTarget (target) {
+        for (const id in target.variables) {
+            const variable = target.variables[id];
+            if (!variable.mustRecreate) continue;
+            const recreated = this.newVariableInstance(variable.type, ...variable.args)
+            if (!recreated.mustRecreate) {
+                target.variables[id] = recreated;
+                continue;
+            }
+            target.deleteVariable(id)
+        }
         this.targets.push(target);
         this.executableTargets.push(target);
         if (target.isStage && !this._stageTarget) {
@@ -3880,6 +3926,40 @@ class Runtime extends EventEmitter {
     }
 
     /**
+     * Report that a variable was created.
+     * @param {string} type - Variable type
+     * @param {string} id - Variable id
+     * @param {string} name - Variable name
+     * @param {boolean} isCloud - if the variable is a cloud variable
+     * @fires Runtime#variableCreate
+     */
+    emitVariableCreated (type, id, name, isCloud) {
+        this.emit(Runtime.VARIABLE_CREATED, type, id, name, isCloud);
+    }
+
+    /**
+     * Report that a variable was renamed.
+     * @param {string} type - Variable type
+     * @param {string} id - Variable id
+     * @param {string} newName - current variable name
+     * @param {string} oldName - previous name, prior to renaming
+     * @fires Runtime#variableChange
+     */
+    emitVariableRenamed (type, id, newName, oldName) {
+        this.emit(Runtime.VARIABLE_RENAMED, type, id, newName, oldName);
+    }
+
+    /**
+     * Report that a variable was deleted.
+     * @param {string} type - Variable type
+     * @param {string} id - Variable id
+     * @fires Runtime#variableChange
+     */
+    emitVariableDeleted (type, id, newName, oldName) {
+        this.emit(Runtime.VARIABLE_DELETED, type, id);
+    }
+
+    /**
      * Report that a new target has been created, possibly by cloning an existing target.
      * @param {Target} newTarget - the newly created target.
      * @param {Target} [sourceTarget] - the target used as a source for the new clone, if any.
@@ -3984,6 +4064,68 @@ class Runtime extends EventEmitter {
         const stage = this.getTargetForStage();
         stage.variables[variable.id] = variable;
         return variable;
+    }
+
+    /**
+     * @param {string} type
+     * @param {*} args
+     * @returns {Variable|{type: string, value: any[], mustRecreate: boolean}}
+     */
+    newVariableInstance(type, ...args) {
+        switch (type) {
+            case Variable.LIST_TYPE:
+            case Variable.SCALAR_TYPE:
+            case Variable.BROADCAST_MESSAGE_TYPE:
+                return Variable.create(...args);
+            default:
+                break;
+        }
+        if (!this.extensionVariables.has(type)) return { type, args, mustRecreate: true };
+        return new (this.extensionVariables.get(type))(this, ...args);
+    }
+
+    /**
+     * Registers a new extension variable.
+     * @param {string} type
+     * @param {Variable} var_class
+     */
+    registerVariable(type, var_class) {
+        this.extensionVariables.set(type, var_class);
+    }
+
+    /**
+     * Unregisters a new extension variable.
+     * @param {string} type
+     */
+    unregisterVariable(type) {
+        this.extensionVariables.delete(type);
+    }
+
+
+    /**
+     * Gets the field name of a extension variable.
+     * @param {Variable} variable
+     */
+    inferVariableFieldName(variable) {
+        switch (variable.variableType) {
+            case Variable.LIST_TYPE:
+                return "LIST";
+            case Variable.SCALAR_TYPE:
+                return "VARIABLE";
+            case Variable.BROADCAST_MESSAGE_TYPE:
+                return "BROADCAST_OPTION";
+            default:
+                break;
+        }
+        // See if the extension publicizes this.
+        if (typeof variable.constructor.field === "string") return variable.constructor.field;
+        if (typeof variable.field === "string") return variable.field;
+
+        const getter = this.monitorBlocks.getBlock(variable.id);
+        if (!getter) return null;
+        const field = Object.values(getter.fields).find(field => field?.id === variable.id);
+        if (!field) return null;
+        return field?.name;
     }
 
     /**

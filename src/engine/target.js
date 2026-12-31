@@ -271,7 +271,7 @@ class Target extends EventEmitter {
      */
     createVariable (id, name, type, isCloud) {
         if (!Object.prototype.hasOwnProperty.call(this.variables, id)) {
-            const newVariable = Variable.create(id, name, type, false);
+            const newVariable = this.runtime.newVariableInstance(type, id, name, type, false);
             if (isCloud && this.isStage && this.runtime.canAddCloudVariable()) {
                 newVariable.isCloud = true;
                 this.runtime.addCloudVariable();
@@ -350,8 +350,9 @@ class Target extends EventEmitter {
                     blocks.changeBlock({
                         id: id,
                         element: 'field',
-                        name: variable.type === Variable.LIST_TYPE ? 'LIST' : 'VARIABLE',
-                        value: id
+                        name: this.runtime.inferVariableFieldName(variable),
+                        value: id,
+                        type_: variable.type
                     }, this.runtime);
                     const monitorBlock = blocks.getBlock(variable.id);
                     if (monitorBlock) {

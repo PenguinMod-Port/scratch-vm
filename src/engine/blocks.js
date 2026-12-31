@@ -87,7 +87,7 @@ class Blocks {
              * @type {object.<string, object>}
              */
             compiledScripts: {},
-            
+
             /**
              * tw: A cache of procedure code opcodes to a parsed intermediate representation
              * @type {object.<string, object>}
@@ -400,7 +400,7 @@ class Blocks {
                 }
             }
         }
-    
+
         for (const id in this._blocks) {
             if (!Object.prototype.hasOwnProperty.call(this._blocks, id)) continue;
             const block = this._blocks[id];
@@ -505,7 +505,8 @@ class Blocks {
                 element: e.element,
                 name: e.name,
                 oldValue: e.oldValue,
-                value: e.newValue
+                value: e.newValue,
+                type_: e.type_
             });
             break;
         case 'move':
@@ -571,6 +572,7 @@ class Blocks {
             if (e.isLocal && editingTarget && !editingTarget.isStage && !e.isCloud) {
                 if (!editingTarget.lookupVariableById(e.varId)) {
                     editingTarget.createVariable(e.varId, e.varName, e.varType);
+                    this.runtime.emitVariableCreated(e.varType, e.varId, e.varName, false);
                     this.emitProjectChanged();
                 }
             } else {
@@ -586,6 +588,7 @@ class Blocks {
                     }
                 }
                 stage.createVariable(e.varId, e.varName, e.varType, e.isCloud);
+                this.runtime.emitVariableCreated(e.varType, e.varId, e.varName, e.isCloud);
                 this.emitProjectChanged();
             }
             break;
@@ -606,6 +609,7 @@ class Blocks {
                     currTarget.blocks.updateBlocksAfterVarRename(e.varId, e.newName);
                 }
             }
+            this.runtime.emitVariableChanged(e.varType, e.varId, e.newName, e.oldName);
             this.emitProjectChanged();
             break;
         case 'var_delete': {
@@ -613,6 +617,7 @@ class Blocks {
             const target = (editingTarget && Object.prototype.hasOwnProperty.call(editingTarget.variables, e.varId)) ?
                 editingTarget : stage;
             target.deleteVariable(e.varId);
+            this.runtime.emitVariableDeleted(e.varType, e.varId);
             this.emitProjectChanged();
             break;
         }
@@ -811,9 +816,13 @@ class Blocks {
                     };
                 };
 
+                var is_renaming_variable =
+                    args.name === 'VARIABLE' || args.name === 'LIST' ||
+                    args.name === 'BROADCAST_OPTION'
+                    || !!args.type_;
+
                 // Update block value
-                if (args.name === 'VARIABLE' || args.name === 'LIST' ||
-                    args.name === 'BROADCAST_OPTION') {
+                if (is_renaming_variable) {
                     // Get variable name using the id in args.value.
                     const variable = this.runtime.getEditingTarget().lookupVariableById(args.value);
                     if (variable) {
@@ -878,8 +887,14 @@ class Blocks {
                 // A checkbox usually has a one to one correspondence with the monitor
                 // block but in the case of monitored reporters that have arguments,
                 // map the old id to a new id, creating a new monitor block if necessary
-                if (block.fields && Object.keys(block.fields).length > 0 &&
-                    block.opcode !== 'data_variable' && block.opcode !== 'data_listcontents') {
+
+                const is_variable_monitor =
+                    block.opcode === 'data_variable' || block.opcode === 'data_listcontents'
+                    || (
+                            Object.keys(block.fields).length === 1
+                            && !!Object.values(block.fields)[0].variableType
+                    );
+                if (block.fields && Object.keys(block.fields).length > 0 && !is_variable_monitor) {
 
                     // This block has an argument which needs to get separated out into
                     // multiple monitor blocks with ids based on the selected argument

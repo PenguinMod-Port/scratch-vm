@@ -21,6 +21,9 @@ const defined = obj => typeof obj !== 'undefined' && obj !== null;
  * @property {number|null} [width]
  * @property {number|null} [height]
  * @property {boolean|null} [visible]
+ *
+ * @property {string|null} [variableId]
+ * @property {string|null} [variableType]
  */
 
 /**
@@ -70,6 +73,9 @@ class MonitorRecord {
         this.width = delta.width ?? 0;
         this.height = delta.height ?? 0;
         this.visible = delta.visible ?? true;
+
+        this.variableId = delta.variableId;
+        this.variableType = delta.variableType;
     }
 
     /**
@@ -93,6 +99,8 @@ class MonitorRecord {
         case 'width': return this.width;
         case 'height': return this.height;
         case 'visible': return this.visible;
+        case 'variableId': return this.variableId;
+        case 'variableType': return this.variableType;
         }
         return null;
     }
@@ -177,6 +185,14 @@ class MonitorRecord {
         if (defined(delta.visible) && !Object.is(this.visible, delta.visible)) {
             this.visible = delta.visible;
             didChange = true;
+        }
+
+        if (defined(delta.variableId) && !Object.is(this.variableId, delta.variableId)) {
+            this.variableId = delta.variableId;
+        }
+
+        if (defined(delta.variableType) && !Object.is(this.variableType, delta.variableType)) {
+            this.variableType = delta.variableType;
         }
 
         return didChange;
