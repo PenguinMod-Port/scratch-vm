@@ -1303,7 +1303,7 @@ class Runtime extends EventEmitter {
      * @param {string} extension_id - Id of the extension being removed.
      * @private
      */
-    _removeExtensionPrimatives(extension_id) {
+    _removeExtensionPrimitives (extension_id) {
         const extension_index = this._blockInfo.findIndex(info => info.id === extension_id);
         const info = this._blockInfo[extension_index];
         this._blockInfo.splice(extension_index, 1);
